@@ -4,8 +4,30 @@ sys.path.insert(0, "/home/z/my-project/OIP11")
 import asyncio
 from pipeline.orchestrator import OpportunityIntelligencePipeline
 
+def register_collectors(pipeline):
+    """Register all available collectors with the pipeline."""
+    collectors = [
+        ("collectors.alibaba", "AlibabaCollector"),
+        ("collectors.dgmarket", "DGMarketCollector"),
+        ("collectors.news", "NewsCollector"),
+        ("collectors.uncomtrade", "UNComtradeCollector"),
+    ]
+    for module_name, class_name in collectors:
+        try:
+            mod = __import__(module_name, fromlist=[class_name])
+            cls = getattr(mod, class_name)
+            instance = cls()
+            pipeline.register_collector(instance)
+            # Set expected frequency in reliability engine
+            pipeline.reliability_engine.set_expected_frequency(
+                instance.source_name, instance.frequency
+            )
+        except Exception as e:
+            pass  # Collector not available, skip silently
+
 async def main():
     pipeline = OpportunityIntelligencePipeline()
+    register_collectors(pipeline)
     result = await pipeline.run_full_pipeline()
 
     opportunities = []

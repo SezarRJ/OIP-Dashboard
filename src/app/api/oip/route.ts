@@ -8,6 +8,21 @@ const CACHE_FILE = join(CACHE_DIR, 'pipeline-result.json');
 const CACHE_TTL = 5 * 60 * 1000; // 5 min
 const OIP_PATH = '/home/z/my-project/OIP11';
 
+const EMPTY_RESPONSE = {
+  opportunities: [],
+  briefing: {},
+  stats: {
+    companiesCollected: 0,
+    productsCollected: 0,
+    demandSignalsCollected: 0,
+    marketIntelCollected: 0,
+    opportunitiesDetected: 0,
+    opportunitiesAnalyzed: 0,
+    duration: '0.0s',
+    sourceReliability: { sources: [], overallComposite: 0.0 },
+  },
+};
+
 function runPipeline() {
 
   const pythonCode = `
@@ -16,8 +31,29 @@ sys.path.insert(0, "${OIP_PATH}")
 import asyncio
 from pipeline.orchestrator import OpportunityIntelligencePipeline
 
+def register_collectors(pipeline):
+    """Register all available collectors with the pipeline."""
+    collectors = [
+        ("collectors.alibaba", "AlibabaCollector"),
+        ("collectors.dgmarket", "DGMarketCollector"),
+        ("collectors.news", "NewsCollector"),
+        ("collectors.uncomtrade", "UNComtradeCollector"),
+    ]
+    for module_name, class_name in collectors:
+        try:
+            mod = __import__(module_name, fromlist=[class_name])
+            cls = getattr(mod, class_name)
+            instance = cls()
+            pipeline.register_collector(instance)
+            pipeline.reliability_engine.set_expected_frequency(
+                instance.source_name, instance.frequency
+            )
+        except Exception:
+            pass  # Collector not available, skip silently
+
 async def main():
     pipeline = OpportunityIntelligencePipeline()
+    register_collectors(pipeline)
     result = await pipeline.run_full_pipeline()
 
     opportunities = []
@@ -109,9 +145,10 @@ asyncio.run(main())
   if (!existsSync(CACHE_DIR)) mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(tmpFile, pythonCode);
 
-  const output = execSync(`cd "${OIP_PATH}" && python3 "${tmpFile}"`, {
+  const output = execSync(`cd "${OIP_PATH}" && timeout 20 python3 "${tmpFile}"`, {
     encoding: 'utf-8',
-    timeout: 30000,
+    timeout: 25000,
+    maxBuffer: 5 * 1024 * 1024,
   });
 
   return JSON.parse(output.trim());
@@ -125,8 +162,29 @@ sys.path.insert(0, "${OIP_PATH}")
 import asyncio
 from pipeline.orchestrator import OpportunityIntelligencePipeline
 
+def register_collectors(pipeline):
+    """Register all available collectors with the pipeline."""
+    collectors = [
+        ("collectors.alibaba", "AlibabaCollector"),
+        ("collectors.dgmarket", "DGMarketCollector"),
+        ("collectors.news", "NewsCollector"),
+        ("collectors.uncomtrade", "UNComtradeCollector"),
+    ]
+    for module_name, class_name in collectors:
+        try:
+            mod = __import__(module_name, fromlist=[class_name])
+            cls = getattr(mod, class_name)
+            instance = cls()
+            pipeline.register_collector(instance)
+            pipeline.reliability_engine.set_expected_frequency(
+                instance.source_name, instance.frequency
+            )
+        except Exception:
+            pass
+
 async def main():
     pipeline = OpportunityIntelligencePipeline()
+    register_collectors(pipeline)
     result = await pipeline.run_full_pipeline()
 
     if result.scored_opportunities:
@@ -144,7 +202,7 @@ async def main():
         response = pipeline.decision_engine.answer_capital_question(${capital}, opp_list, score_map)
         print(json.dumps(response, default=str))
     else:
-        print(json.dumps({"error": "No opportunities found"}))
+        print(json.dumps({"error": "No opportunities detected. Run the pipeline with active collectors first."}))
 
 asyncio.run(main())
 `;
@@ -153,9 +211,10 @@ asyncio.run(main())
   if (!existsSync(CACHE_DIR)) mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(tmpFile, pythonCode);
 
-  const output = execSync(`cd "${OIP_PATH}" && python3 "${tmpFile}"`, {
+  const output = execSync(`cd "${OIP_PATH}" && timeout 20 python3 "${tmpFile}"`, {
     encoding: 'utf-8',
-    timeout: 30000,
+    timeout: 25000,
+    maxBuffer: 5 * 1024 * 1024,
   });
 
   return JSON.parse(output.trim());
@@ -168,24 +227,37 @@ export async function GET(request: Request) {
     const capital = searchParams.get('capital');
 
     if (action === 'capital' && capital) {
-      const result = runCapitalQuery(parseFloat(capital));
-      return NextResponse.json(result);
+      try {
+        const result = runCapitalQuery(parseFloat(capital));
+        return NextResponse.json(result);
+      } catch (err) {
+        console.error('Capital query error:', err);
+        return NextResponse.json({ error: 'Capital query failed. Pipeline may be busy or collectors unavailable.' }, { status: 503 });
+      }
     }
 
     // Check cache
     if (existsSync(CACHE_FILE)) {
-      const cached = JSON.parse(readFileSync(CACHE_FILE, 'utf-8'));
-      if (Date.now() - cached.timestamp < CACHE_TTL) {
-        return NextResponse.json(cached.data);
+      try {
+        const cached = JSON.parse(readFileSync(CACHE_FILE, 'utf-8'));
+        if (Date.now() - cached.timestamp < CACHE_TTL) {
+          return NextResponse.json(cached.data);
+        }
+      } catch {
+        // Corrupt cache, regenerate
       }
     }
 
-    const data = runPipeline();
-
-    // Cache result
-    writeFileSync(CACHE_FILE, JSON.stringify({ timestamp: Date.now(), data }));
-
-    return NextResponse.json(data);
+    try {
+      const data = runPipeline();
+      // Cache result
+      writeFileSync(CACHE_FILE, JSON.stringify({ timestamp: Date.now(), data }));
+      return NextResponse.json(data);
+    } catch (pipelineError) {
+      console.error('Pipeline execution error:', pipelineError);
+      // Return empty data rather than crashing
+      return NextResponse.json(EMPTY_RESPONSE);
+    }
   } catch (error: unknown) {
     console.error('OIP API error:', error);
     const message = error instanceof Error ? error.message : 'Unknown error';

@@ -97,56 +97,12 @@ function fmtROI(n: number): string {
   return `${v.toFixed(1)}%`
 }
 
-// ─── Mock Data Sources ───
-const DATA_SOURCES = [
-  { name: 'Alibaba B2B Marketplace', type: 'B2B Marketplace', country: 'CN', reliability: 82, status: 'active' },
-  { name: 'UN Comtrade', type: 'Trade Database', country: 'UN', reliability: 95, status: 'active' },
-  { name: 'Iraq Tenders Portal', type: 'Tender Platform', country: 'IQ', reliability: 78, status: 'active' },
-  { name: 'DG Market', type: 'Tender Platform', country: 'Global', reliability: 85, status: 'active' },
-  { name: 'Reuters News Feed', type: 'News Source', country: 'Global', reliability: 92, status: 'active' },
-  { name: 'Turkish Export Registry', type: 'Government DB', country: 'TR', reliability: 88, status: 'active' },
-  { name: 'Made-in-China', type: 'B2B Marketplace', country: 'CN', reliability: 75, status: 'paused' },
-  { name: 'Saudi Etimad', type: 'Tender Platform', country: 'SA', reliability: 90, status: 'active' },
-  { name: 'UAE Tenders', type: 'Tender Platform', country: 'AE', reliability: 87, status: 'active' },
-  { name: 'Bloomberg Commodities', type: 'News Source', country: 'Global', reliability: 94, status: 'active' },
-  { name: 'TradeKey', type: 'B2B Marketplace', country: 'Global', reliability: 70, status: 'paused' },
-  { name: 'TurkExim', type: 'B2B Marketplace', country: 'TR', reliability: 80, status: 'active' },
-]
-
-const RAW_DATA_ENTRIES = [
-  { id: 'RD-001', source: 'Alibaba', type: 'Product Listing', country: 'CN', records: 1247, ingestedAt: '2026-06-16 04:32', status: 'processed' },
-  { id: 'RD-002', source: 'Iraq Tenders', type: 'Tender', country: 'IQ', records: 23, ingestedAt: '2026-06-16 03:15', status: 'processed' },
-  { id: 'RD-003', source: 'UN Comtrade', type: 'Trade Stats', country: 'UN', records: 856, ingestedAt: '2026-06-16 02:00', status: 'processed' },
-  { id: 'RD-004', source: 'Reuters', type: 'News Article', country: 'Global', records: 42, ingestedAt: '2026-06-16 04:45', status: 'processed' },
-  { id: 'RD-005', source: 'TurkExim', type: 'Company Profile', country: 'TR', records: 189, ingestedAt: '2026-06-16 01:30', status: 'processed' },
-  { id: 'RD-006', source: 'Saudi Etimad', type: 'Tender', country: 'SA', records: 15, ingestedAt: '2026-06-16 00:00', status: 'pending' },
-]
-
-const CLEANED_ENTRIES = [
-  { id: 'CD-001', originalRecords: 1247, deduplicated: 1089, normalized: 1089, trustScore: 82, completedAt: '2026-06-16 04:35' },
-  { id: 'CD-002', originalRecords: 23, deduplicated: 23, normalized: 23, trustScore: 78, completedAt: '2026-06-16 03:20' },
-  { id: 'CD-003', originalRecords: 856, deduplicated: 812, normalized: 812, trustScore: 95, completedAt: '2026-06-16 02:15' },
-  { id: 'CD-004', originalRecords: 42, deduplicated: 38, normalized: 38, trustScore: 92, completedAt: '2026-06-16 04:50' },
-  { id: 'CD-005', originalRecords: 189, deduplicated: 175, normalized: 175, trustScore: 80, completedAt: '2026-06-16 01:35' },
-]
-
-const ENTITY_ENTRIES = [
-  { id: 'ENT-001', name: 'Ankara Steel Industries', type: 'Company', country: 'TR', sources: 3, resolved: true, reliability: 85 },
-  { id: 'ENT-002', name: 'Steel Rebar 12mm', type: 'Product', country: 'CN', sources: 4, resolved: true, reliability: 90 },
-  { id: 'ENT-003', name: 'Basra Hospital Reconstruction', type: 'Project', country: 'IQ', sources: 2, resolved: true, reliability: 75 },
-  { id: 'ENT-004', name: 'Istanbul Textile Group', type: 'Company', country: 'TR', sources: 2, resolved: true, reliability: 88 },
-  { id: 'ENT-005', name: 'Saudi NEOM Extension', type: 'Project', country: 'SA', sources: 3, resolved: true, reliability: 95 },
-  { id: 'ENT-006', name: 'Medical Scrubs', type: 'Product', country: 'CN', sources: 2, resolved: false, reliability: 70 },
-]
-
-const SIGNAL_ENTRIES = [
-  { id: 'SIG-001', type: 'Demand Spike', product: 'Diesel Generators', country: 'IQ', magnitude: 90, direction: 'positive', detectedAt: '2026-06-16 04:00' },
-  { id: 'SIG-002', type: 'Regulatory Change', product: 'Steel Products', country: 'IQ', magnitude: 85, direction: 'positive', detectedAt: '2026-06-16 02:30' },
-  { id: 'SIG-003', type: 'Currency Change', product: 'All', country: 'TR', magnitude: 70, direction: 'positive', detectedAt: '2026-06-15 18:00' },
-  { id: 'SIG-004', type: 'Supply Shortage', product: 'Medical Equipment', country: 'IQ', magnitude: 88, direction: 'positive', detectedAt: '2026-06-16 03:15' },
-  { id: 'SIG-005', type: 'New Project', product: 'Construction Materials', country: 'SA', magnitude: 95, direction: 'positive', detectedAt: '2026-06-16 01:00' },
-  { id: 'SIG-006', type: 'New Tender', product: 'Pipeline Materials', country: 'KW', magnitude: 80, direction: 'positive', detectedAt: '2026-06-16 00:30' },
-]
+// ─── Empty Data (populated from API) ───
+const DATA_SOURCES: Record<string, unknown>[] = []
+const RAW_DATA_ENTRIES: Record<string, unknown>[] = []
+const CLEANED_ENTRIES: Record<string, unknown>[] = []
+const ENTITY_ENTRIES: Record<string, unknown>[] = []
+const SIGNAL_ENTRIES: Record<string, unknown>[] = []
 
 // ─── Table Component ───
 function DataTable({ headers, rows, emptyMessage = 'No results found.' }: {
@@ -589,7 +545,8 @@ export default function Home() {
                   { key: 'status', label: 'Status', render: (v: unknown) => <StatusBadge status={String(v)} /> },
                   { key: 'actions', label: 'Actions', render: () => <Button variant="ghost" size="sm" className="text-gray-400 h-8 w-8 p-0"><ExternalLink className="w-4 h-4" /></Button> },
                 ]}
-                rows={DATA_SOURCES as unknown as Record<string, unknown>[]}
+                rows={DATA_SOURCES}
+                emptyMessage="No data sources configured. Run the pipeline with collectors to populate."
               />
             </CardContent>
           </Card>
@@ -625,7 +582,8 @@ export default function Home() {
                   { key: 'ingestedAt', label: 'Ingested At' },
                   { key: 'status', label: 'Status', render: (v: unknown) => <StatusBadge status={String(v)} /> },
                 ]}
-                rows={RAW_DATA_ENTRIES as unknown as Record<string, unknown>[]}
+                rows={RAW_DATA_ENTRIES}
+                emptyMessage="No raw data ingested yet. Run the pipeline to collect market intelligence."
               />
             </CardContent>
           </Card>
@@ -651,7 +609,8 @@ export default function Home() {
                   { key: 'trustScore', label: 'Trust Score', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
                   { key: 'completedAt', label: 'Completed At' },
                 ]}
-                rows={CLEANED_ENTRIES as unknown as Record<string, unknown>[]}
+                rows={CLEANED_ENTRIES}
+                emptyMessage="No cleaned data available. Run the pipeline to process raw intelligence."
               />
             </CardContent>
           </Card>
@@ -682,7 +641,8 @@ export default function Home() {
                   { key: 'resolved', label: 'Resolved', render: (v: unknown) => v ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <XCircle className="w-4 h-4 text-gray-300" /> },
                   { key: 'reliability', label: 'Reliability', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
                 ]}
-                rows={ENTITY_ENTRIES as unknown as Record<string, unknown>[]}
+                rows={ENTITY_ENTRIES}
+                emptyMessage="No entities resolved yet. Run the pipeline to build the entity database."
               />
             </CardContent>
           </Card>
@@ -770,7 +730,8 @@ export default function Home() {
                   { key: 'direction', label: 'Direction', render: (v: unknown) => <Badge className={`text-xs ${String(v) === 'positive' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{String(v)}</Badge> },
                   { key: 'detectedAt', label: 'Detected At' },
                 ]}
-                rows={SIGNAL_ENTRIES as unknown as Record<string, unknown>[]}
+                rows={SIGNAL_ENTRIES}
+                emptyMessage="No market signals detected yet. Run the pipeline to detect signals."
               />
             </CardContent>
           </Card>
@@ -784,8 +745,8 @@ export default function Home() {
               {[
                 { label: 'Opportunities', value: opportunities.length, color: '' },
                 { label: 'S/A Tier', value: opportunities.filter(o => o.tier === 'S' || o.tier === 'A').length, color: 'text-emerald-600' },
-                { label: 'Avg Score', value: (opportunities.reduce((s, o) => s + o.opportunityScore, 0) / opportunities.length).toFixed(1), color: '' },
-                { label: 'Avg Risk', value: (opportunities.reduce((s, o) => s + o.riskScore, 0) / opportunities.length).toFixed(1), color: 'text-amber-600' },
+                { label: 'Avg Score', value: opportunities.length > 0 ? (opportunities.reduce((s, o) => s + o.opportunityScore, 0) / opportunities.length).toFixed(1) : '—', color: '' },
+                { label: 'Avg Risk', value: opportunities.length > 0 ? (opportunities.reduce((s, o) => s + o.riskScore, 0) / opportunities.length).toFixed(1) : '—', color: 'text-amber-600' },
                 { label: 'Potential Profit', value: fmt(briefing?.totalPotentialProfit || 0), color: 'text-emerald-600' },
                 { label: 'New (24h)', value: briefing?.newIn24h || 0, color: '' },
               ].map((s, i) => (
@@ -797,6 +758,21 @@ export default function Home() {
             </div>
 
             {/* Top Recommendation */}
+            {opportunities.length === 0 && (
+              <Card>
+                <CardContent className="py-16 flex flex-col items-center gap-4">
+                  <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center">
+                    <Radar className="w-7 h-7 text-gray-400" />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-base font-semibold text-gray-700">No Opportunities Detected</p>
+                    <p className="text-sm text-gray-500 mt-1 max-w-md">The pipeline needs active data collectors to detect market opportunities. Configure and connect collectors to start receiving real-time intelligence.</p>
+                  </div>
+                  <Button onClick={fetchData} variant="outline" size="sm"><RefreshCw className="w-4 h-4 mr-1.5" /> Refresh Pipeline</Button>
+                </CardContent>
+              </Card>
+            )}
+
             {opportunities[0] && (
               <Card className="border-l-4 border-l-emerald-500">
                 <CardContent className="p-5">
