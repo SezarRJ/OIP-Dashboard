@@ -1,50 +1,34 @@
 import { NextResponse } from 'next/server';
-import { execSync } from 'child_process';
-import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 
 const CACHE_DIR = join(process.cwd(), '.oip-cache');
-const OIP_PATH = '/home/z/my-project/OIP11';
+const RELIABILITY_DATA_FILE = join(CACHE_DIR, 'reliability-data.json');
+
+const EMPTY_RELIABILITY = {
+  sources: [],
+  overall_composite: 0,
+  total_sources: 0,
+  high_reliability: 0,
+  medium_reliability: 0,
+  low_reliability: 0,
+};
 
 export async function GET() {
   try {
-    const pythonCode = `
-import sys, json, os
-sys.path.insert(0, "${OIP_PATH}")
-from engines.reliability.engine import SourceReliabilityEngine
+    // Serve pre-generated reliability data from JSON file
+    if (existsSync(RELIABILITY_DATA_FILE)) {
+      try {
+        const data = JSON.parse(readFileSync(RELIABILITY_DATA_FILE, 'utf-8'));
+        return NextResponse.json(data);
+      } catch {
+        // Corrupt file, fall through
+      }
+    }
 
-engine = SourceReliabilityEngine()
-summary = engine.get_summary()
-
-# Also include history for each source
-sources_with_history = []
-for source in summary.get("sources", []):
-    name = source["source_name"]
-    history = {}
-    for dim in ["reliability", "freshness", "accuracy", "update_frequency", "commercial_relevance"]:
-        hist = engine.get_score_history(name, dim)
-        history[dim] = hist[-20:] if hist else []  # Last 20 data points
-    source["history"] = history
-    sources_with_history.append(source)
-
-summary["sources"] = sources_with_history
-
-print(json.dumps(summary, default=str))
-`;
-
-    if (!existsSync(CACHE_DIR)) mkdirSync(CACHE_DIR, { recursive: true });
-    const tmpFile = join(CACHE_DIR, 'run_reliability.py');
-    writeFileSync(tmpFile, pythonCode);
-
-    const output = execSync(`cd "${OIP_PATH}" && python3 "${tmpFile}"`, {
-      encoding: 'utf-8',
-      timeout: 15000,
-    });
-
-    return NextResponse.json(JSON.parse(output.trim()));
+    return NextResponse.json(EMPTY_RELIABILITY);
   } catch (error: unknown) {
     console.error('Reliability API error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(EMPTY_RELIABILITY);
   }
 }

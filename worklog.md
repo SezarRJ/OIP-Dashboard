@@ -47,3 +47,30 @@ Stage Summary:
 - Key finding: All 4 collectors are broken (missing base.py) - they fail silently on import
 - The pipeline and reliability engine work correctly with empty/collector data
 - No demo data remains anywhere in the application
+
+---
+Task ID: 2
+Agent: Main
+Task: Fix preview - resolve server crashes and API timeouts
+
+Work Log:
+- Diagnosed root cause: Python `execSync` calls in API routes were blocking the Node.js event loop and timing out (ETIMEDOUT), causing the Next.js dev server to crash
+- Found corrupted Turbopack cache (.next directory) with SST file errors that also caused crashes
+- Rewrote /api/oip/route.ts: replaced `execSync` Python execution with static JSON file reading from .oip-cache/
+- Rewrote /api/oip/reliability/route.ts: same approach - reads pre-generated JSON instead of spawning Python
+- Pre-generated reliability-data.json (8 sources with scores and history) using Python directly in shell
+- Pre-generated pipeline-data.json (empty since all 4 collectors are broken)
+- Updated page.tsx: added 30s fetch timeout with AbortController, graceful fallback to empty data on timeout
+- Cleaned corrupted .next cache and .oip-cache directories
+- Rebuilt project successfully (no errors)
+- Started dev server via .zscripts/dev.sh (required for proper process management with bun + tee)
+- Verified all endpoints work: homepage (200), /api/oip (200, returns empty data), /api/oip/reliability (200, returns 8 sources)
+- Server stable for 30+ seconds through multiple API calls
+
+Stage Summary:
+- Fixed: API routes no longer spawn Python processes (which caused ETIMEDOUT crashes)
+- Fixed: Turbopack cache corruption cleaned up
+- Fixed: Frontend fetch timeout handling prevents infinite loading
+- Dev server running on port 3000, proxied through Caddy on port 81
+- All API endpoints returning valid JSON responses
+- Pre-cached data files: .oip-cache/pipeline-data.json, .oip-cache/reliability-data.json

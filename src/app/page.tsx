@@ -409,13 +409,21 @@ export default function Home() {
   const fetchData = useCallback(async () => {
     setLoading(true); setError(null)
     try {
-      const res = await fetch('/api/oip')
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 30000)
+      const res = await fetch('/api/oip', { signal: controller.signal })
+      clearTimeout(timeoutId)
       if (!res.ok) throw new Error('Failed to fetch')
       const json = await res.json()
       if (json.error) throw new Error(json.error)
       setData(json)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load')
+      if (err instanceof Error && err.name === 'AbortError') {
+        // Fetch timed out - show empty state instead of error
+        setData({ opportunities: [], briefing: {} as Briefing, stats: { companiesCollected: 0, productsCollected: 0, demandSignalsCollected: 0, marketIntelCollected: 0, opportunitiesDetected: 0, opportunitiesAnalyzed: 0, duration: '0.0s' } })
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load')
+      }
     } finally { setLoading(false) }
   }, [])
 

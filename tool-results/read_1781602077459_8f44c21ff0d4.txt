@@ -1,0 +1,419 @@
+   500→                }`}>
+   501→                <item.icon className="w-4 h-4" />
+   502→                <span className="hidden sm:inline">{item.label}</span>
+   503→              </button>
+   504→            ))}
+   505→          </nav>
+   506→          <Button variant="outline" size="sm" onClick={fetchData} className="text-gray-500">
+   507→            <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
+   508→          </Button>
+   509→        </div>
+   510→      </header>
+   511→
+   512→      {/* ─── Main Content ─── */}
+   513→      <main className="flex-1 max-w-7xl mx-auto w-full px-6 py-8">
+   514→        {/* ─── Sources Tab ─── */}
+   515→        {activeTab === 'sources' && (
+   516→          <Card>
+   517→            <CardHeader className="flex flex-row items-start justify-between">
+   518→              <div>
+   519→                <CardTitle className="text-xl">Data Sources</CardTitle>
+   520→                <CardDescription>Manage external connections and scrapers.</CardDescription>
+   521→              </div>
+   522→              <div className="flex items-center gap-2">
+   523→                <Button variant="outline" size="sm" className="text-gray-600"><Download className="w-4 h-4 mr-1.5" /> Export CSV</Button>
+   524→                <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600"><Plus className="w-4 h-4 mr-1.5" /> Add Source</Button>
+   525→              </div>
+   526→            </CardHeader>
+   527→            <CardContent>
+   528→              <div className="flex items-center gap-3 mb-4">
+   529→                <div className="relative flex-1">
+   530→                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+   531→                  <Input placeholder="Search sources..." className="pl-9" />
+   532→                </div>
+   533→                <select className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white">
+   534→                  <option>All Statuses</option>
+   535→                  <option>Active</option>
+   536→                  <option>Paused</option>
+   537→                </select>
+   538→              </div>
+   539→              <DataTable
+   540→                headers={[
+   541→                  { key: 'name', label: 'Source Name', render: (v: unknown) => <span className="font-medium text-gray-900">{String(v)}</span> },
+   542→                  { key: 'type', label: 'Type' },
+   543→                  { key: 'country', label: 'Country', render: (v: unknown) => <span>{COUNTRY_FLAGS[String(v)] || ''} {String(v)}</span> },
+   544→                  { key: 'reliability', label: 'Reliability', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
+   545→                  { key: 'status', label: 'Status', render: (v: unknown) => <StatusBadge status={String(v)} /> },
+   546→                  { key: 'actions', label: 'Actions', render: () => <Button variant="ghost" size="sm" className="text-gray-400 h-8 w-8 p-0"><ExternalLink className="w-4 h-4" /></Button> },
+   547→                ]}
+   548→                rows={DATA_SOURCES}
+   549→                emptyMessage="No data sources configured. Run the pipeline with collectors to populate."
+   550→              />
+   551→            </CardContent>
+   552→          </Card>
+   553→        )}
+   554→
+   555→        {/* ─── Source Reliability Tab ─── */}
+   556→        {activeTab === 'reliability' && (
+   557→          <SourceReliabilityPanel />
+   558→        )}
+   559→
+   560→        {/* ─── Raw Data Tab ─── */}
+   561→        {activeTab === 'raw' && (
+   562→          <Card>
+   563→            <CardHeader className="flex flex-row items-start justify-between">
+   564→              <div>
+   565→                <CardTitle className="text-xl">Raw Market Intelligence</CardTitle>
+   566→                <CardDescription>Ingested data from all connected sources before cleaning.</CardDescription>
+   567→              </div>
+   568→              <Button variant="outline" size="sm" className="text-gray-600"><Download className="w-4 h-4 mr-1.5" /> Export CSV</Button>
+   569→            </CardHeader>
+   570→            <CardContent>
+   571→              <div className="flex items-center gap-3 mb-4">
+   572→                <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><Input placeholder="Search raw data..." className="pl-9" /></div>
+   573→                <select className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white"><option>All Statuses</option><option>Processed</option><option>Pending</option></select>
+   574→              </div>
+   575→              <DataTable
+   576→                headers={[
+   577→                  { key: 'id', label: 'ID', render: (v: unknown) => <span className="font-mono text-xs text-gray-500">{String(v)}</span> },
+   578→                  { key: 'source', label: 'Source', render: (v: unknown) => <span className="font-medium text-gray-900">{String(v)}</span> },
+   579→                  { key: 'type', label: 'Type' },
+   580→                  { key: 'country', label: 'Country', render: (v: unknown) => <span>{COUNTRY_FLAGS[String(v)] || ''} {String(v)}</span> },
+   581→                  { key: 'records', label: 'Records', render: (v: unknown) => <span className="font-mono">{Number(v).toLocaleString()}</span> },
+   582→                  { key: 'ingestedAt', label: 'Ingested At' },
+   583→                  { key: 'status', label: 'Status', render: (v: unknown) => <StatusBadge status={String(v)} /> },
+   584→                ]}
+   585→                rows={RAW_DATA_ENTRIES}
+   586→                emptyMessage="No raw data ingested yet. Run the pipeline to collect market intelligence."
+   587→              />
+   588→            </CardContent>
+   589→          </Card>
+   590→        )}
+   591→
+   592→        {/* ─── Cleaned Tab ─── */}
+   593→        {activeTab === 'cleaned' && (
+   594→          <Card>
+   595→            <CardHeader className="flex flex-row items-start justify-between">
+   596→              <div>
+   597→                <CardTitle className="text-xl">Cleaned & Normalized Data</CardTitle>
+   598→                <CardDescription>Deduplicated, normalized, and trusted structured intelligence.</CardDescription>
+   599→              </div>
+   600→              <Button variant="outline" size="sm" className="text-gray-600"><Download className="w-4 h-4 mr-1.5" /> Export CSV</Button>
+   601→            </CardHeader>
+   602→            <CardContent>
+   603→              <DataTable
+   604→                headers={[
+   605→                  { key: 'id', label: 'Batch ID', render: (v: unknown) => <span className="font-mono text-xs text-gray-500">{String(v)}</span> },
+   606→                  { key: 'originalRecords', label: 'Original', render: (v: unknown) => <span className="font-mono">{Number(v).toLocaleString()}</span> },
+   607→                  { key: 'deduplicated', label: 'Deduplicated', render: (v: unknown) => <span className="font-mono">{Number(v).toLocaleString()}</span> },
+   608→                  { key: 'normalized', label: 'Normalized', render: (v: unknown) => <span className="font-mono">{Number(v).toLocaleString()}</span> },
+   609→                  { key: 'trustScore', label: 'Trust Score', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
+   610→                  { key: 'completedAt', label: 'Completed At' },
+   611→                ]}
+   612→                rows={CLEANED_ENTRIES}
+   613→                emptyMessage="No cleaned data available. Run the pipeline to process raw intelligence."
+   614→              />
+   615→            </CardContent>
+   616→          </Card>
+   617→        )}
+   618→
+   619→        {/* ─── Entities Tab ─── */}
+   620→        {activeTab === 'entities' && (
+   621→          <Card>
+   622→            <CardHeader className="flex flex-row items-start justify-between">
+   623→              <div>
+   624→                <CardTitle className="text-xl">Unified Entity Database</CardTitle>
+   625→                <CardDescription>Resolved and unified entities across all sources.</CardDescription>
+   626→              </div>
+   627→              <Button variant="outline" size="sm" className="text-gray-600"><Download className="w-4 h-4 mr-1.5" /> Export CSV</Button>
+   628→            </CardHeader>
+   629→            <CardContent>
+   630→              <div className="flex items-center gap-3 mb-4">
+   631→                <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><Input placeholder="Search entities..." className="pl-9" /></div>
+   632→                <select className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white"><option>All Types</option><option>Company</option><option>Product</option><option>Project</option></select>
+   633→              </div>
+   634→              <DataTable
+   635→                headers={[
+   636→                  { key: 'id', label: 'ID', render: (v: unknown) => <span className="font-mono text-xs text-gray-500">{String(v)}</span> },
+   637→                  { key: 'name', label: 'Entity Name', render: (v: unknown) => <span className="font-medium text-gray-900">{String(v)}</span> },
+   638→                  { key: 'type', label: 'Type', render: (v: unknown) => <Badge variant="outline" className="text-xs font-normal">{String(v)}</Badge> },
+   639→                  { key: 'country', label: 'Country', render: (v: unknown) => <span>{COUNTRY_FLAGS[String(v)] || ''} {String(v)}</span> },
+   640→                  { key: 'sources', label: 'Sources', render: (v: unknown) => <span className="font-mono">{Number(v)}</span> },
+   641→                  { key: 'resolved', label: 'Resolved', render: (v: unknown) => v ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <XCircle className="w-4 h-4 text-gray-300" /> },
+   642→                  { key: 'reliability', label: 'Reliability', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
+   643→                ]}
+   644→                rows={ENTITY_ENTRIES}
+   645→                emptyMessage="No entities resolved yet. Run the pipeline to build the entity database."
+   646→              />
+   647→            </CardContent>
+   648→          </Card>
+   649→        )}
+   650→
+   651→        {/* ─── Graph Tab ─── */}
+   652→        {activeTab === 'graph' && (
+   653→          <div className="space-y-6">
+   654→            <Card>
+   655→              <CardHeader>
+   656→                <CardTitle className="text-xl">Market Knowledge Graph</CardTitle>
+   657→                <CardDescription>Relationships between companies, products, buyers, countries, and projects.</CardDescription>
+   658→              </CardHeader>
+   659→              <CardContent>
+   660→                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+   661→                  <div className="text-center p-4 bg-gray-50 rounded-xl">
+   662→                    <p className="text-2xl font-bold text-gray-900">{stats.companiesCollected}</p>
+   663→                    <p className="text-xs text-gray-500 mt-1">Companies</p>
+   664→                  </div>
+   665→                  <div className="text-center p-4 bg-gray-50 rounded-xl">
+   666→                    <p className="text-2xl font-bold text-gray-900">{stats.productsCollected}</p>
+   667→                    <p className="text-xs text-gray-500 mt-1">Products</p>
+   668→                  </div>
+   669→                  <div className="text-center p-4 bg-gray-50 rounded-xl">
+   670→                    <p className="text-2xl font-bold text-gray-900">{stats.demandSignalsCollected}</p>
+   671→                    <p className="text-xs text-gray-500 mt-1">Demand Signals</p>
+   672→                  </div>
+   673→                  <div className="text-center p-4 bg-gray-50 rounded-xl">
+   674→                    <p className="text-2xl font-bold text-gray-900">{stats.marketIntelCollected}</p>
+   675→                    <p className="text-xs text-gray-500 mt-1">Intel Items</p>
+   676→                  </div>
+   677→                  <div className="text-center p-4 bg-gray-50 rounded-xl">
+   678→                    <p className="text-2xl font-bold text-emerald-600">{stats.opportunitiesDetected}</p>
+   679→                    <p className="text-xs text-gray-500 mt-1">Opportunities</p>
+   680→                  </div>
+   681→                </div>
+   682→                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+   683→                  <div>
+   684→                    <h4 className="text-sm font-medium text-gray-700 mb-3">Top Trade Corridors</h4>
+   685→                    <ResponsiveContainer width="100%" height={250}>
+   686→                      <BarChart data={corridorData} layout="vertical">
+   687→                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   688→                        <XAxis type="number" tick={{ fontSize: 10 }} />
+   689→                        <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={90} />
+   690→                        <Tooltip />
+   691→                        <Bar dataKey="count" fill="#10b981" radius={[0, 4, 4, 0]} />
+   692→                      </BarChart>
+   693→                    </ResponsiveContainer>
+   694→                  </div>
+   695→                  <div>
+   696→                    <h4 className="text-sm font-medium text-gray-700 mb-3">Opportunity Types</h4>
+   697→                    <ResponsiveContainer width="100%" height={250}>
+   698→                      <PieChart>
+   699→                        <Pie data={typeChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name.substring(0, 10)} ${(percent * 100).toFixed(0)}%`} labelLine={false} fontSize={8}>
+   700→                          {typeChartData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+   701→                        </Pie>
+   702→                        <Tooltip />
+   703→                      </PieChart>
+   704→                    </ResponsiveContainer>
+   705→                  </div>
+   706→                </div>
+   707→              </CardContent>
+   708→            </Card>
+   709→          </div>
+   710→        )}
+   711→
+   712→        {/* ─── Signals Tab ─── */}
+   713→        {activeTab === 'signals' && (
+   714→          <Card>
+   715→            <CardHeader className="flex flex-row items-start justify-between">
+   716→              <div>
+   717→                <CardTitle className="text-xl">Market Signals</CardTitle>
+   718→                <CardDescription>Detected market anomalies and changes across all monitored sources.</CardDescription>
+   719→              </div>
+   720→              <Button variant="outline" size="sm" className="text-gray-600"><Download className="w-4 h-4 mr-1.5" /> Export CSV</Button>
+   721→            </CardHeader>
+   722→            <CardContent>
+   723→              <DataTable
+   724→                headers={[
+   725→                  { key: 'id', label: 'ID', render: (v: unknown) => <span className="font-mono text-xs text-gray-500">{String(v)}</span> },
+   726→                  { key: 'type', label: 'Signal Type', render: (v: unknown) => <Badge variant="outline" className="text-xs font-normal">{String(v).replace(/_/g, ' ')}</Badge> },
+   727→                  { key: 'product', label: 'Product', render: (v: unknown) => <span className="font-medium text-gray-900">{String(v)}</span> },
+   728→                  { key: 'country', label: 'Country', render: (v: unknown) => <span>{COUNTRY_FLAGS[String(v)] || ''} {String(v)}</span> },
+   729→                  { key: 'magnitude', label: 'Magnitude', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
+   730→                  { key: 'direction', label: 'Direction', render: (v: unknown) => <Badge className={`text-xs ${String(v) === 'positive' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{String(v)}</Badge> },
+   731→                  { key: 'detectedAt', label: 'Detected At' },
+   732→                ]}
+   733→                rows={SIGNAL_ENTRIES}
+   734→                emptyMessage="No market signals detected yet. Run the pipeline to detect signals."
+   735→              />
+   736→            </CardContent>
+   737→          </Card>
+   738→        )}
+   739→
+   740→        {/* ─── Opportunities Tab ─── */}
+   741→        {activeTab === 'opportunities' && (
+   742→          <div className="space-y-6">
+   743→            {/* Stats Row */}
+   744→            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+   745→              {[
+   746→                { label: 'Opportunities', value: opportunities.length, color: '' },
+   747→                { label: 'S/A Tier', value: opportunities.filter(o => o.tier === 'S' || o.tier === 'A').length, color: 'text-emerald-600' },
+   748→                { label: 'Avg Score', value: opportunities.length > 0 ? (opportunities.reduce((s, o) => s + o.opportunityScore, 0) / opportunities.length).toFixed(1) : '—', color: '' },
+   749→                { label: 'Avg Risk', value: opportunities.length > 0 ? (opportunities.reduce((s, o) => s + o.riskScore, 0) / opportunities.length).toFixed(1) : '—', color: 'text-amber-600' },
+   750→                { label: 'Potential Profit', value: fmt(briefing?.totalPotentialProfit || 0), color: 'text-emerald-600' },
+   751→                { label: 'New (24h)', value: briefing?.newIn24h || 0, color: '' },
+   752→              ].map((s, i) => (
+   753→                <div key={i} className="bg-white rounded-xl p-4 text-center border border-gray-100">
+   754→                  <p className="text-xs text-gray-500">{s.label}</p>
+   755→                  <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
+   756→                </div>
+   757→              ))}
+   758→            </div>
+   759→
+   760→            {/* Top Recommendation */}
+   761→            {opportunities.length === 0 && (
+   762→              <Card>
+   763→                <CardContent className="py-16 flex flex-col items-center gap-4">
+   764→                  <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center">
+   765→                    <Radar className="w-7 h-7 text-gray-400" />
+   766→                  </div>
+   767→                  <div className="text-center">
+   768→                    <p className="text-base font-semibold text-gray-700">No Opportunities Detected</p>
+   769→                    <p className="text-sm text-gray-500 mt-1 max-w-md">The pipeline needs active data collectors to detect market opportunities. Configure and connect collectors to start receiving real-time intelligence.</p>
+   770→                  </div>
+   771→                  <Button onClick={fetchData} variant="outline" size="sm"><RefreshCw className="w-4 h-4 mr-1.5" /> Refresh Pipeline</Button>
+   772→                </CardContent>
+   773→              </Card>
+   774→            )}
+   775→
+   776→            {opportunities[0] && (
+   777→              <Card className="border-l-4 border-l-emerald-500">
+   778→                <CardContent className="p-5">
+   779→                  <div className="flex items-center gap-2 mb-2">
+   780→                    <Star className="w-5 h-5 text-amber-500" />
+   781→                    <span className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Top Recommendation</span>
+   782→                  </div>
+   783→                  <div className="flex items-center gap-3 mb-3">
+   784→                    <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-xs font-bold ${TIER_BADGE[opportunities[0].tier] || TIER_BADGE.C}`}>{opportunities[0].tier}</span>
+   785→                    <h2 className="text-lg font-semibold text-gray-900">{opportunities[0].title}</h2>
+   786→                  </div>
+   787→                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
+   788→                    <div><span className="text-gray-500">Corridor</span><p className="font-medium">{COUNTRY_FLAGS[opportunities[0].sourceCountry]} {opportunities[0].sourceCountry} → {COUNTRY_FLAGS[opportunities[0].targetCountry]} {opportunities[0].targetCountry}</p></div>
+   789→                    <div><span className="text-gray-500">Type</span><p className="font-medium">{opportunities[0].type.replace(/_/g, ' ')}</p></div>
+   790→                    <div><span className="text-gray-500">Capital</span><p className="font-medium">{fmt(opportunities[0].capitalRequired)}</p></div>
+   791→                    <div><span className="text-gray-500">Profit</span><p className="font-medium text-emerald-600">{fmt(opportunities[0].expectedProfit)}</p></div>
+   792→                    <div><span className="text-gray-500">ROI</span><p className="font-medium text-emerald-600">{fmtROI(opportunities[0].expectedROI)}</p></div>
+   793→                    <div><span className="text-gray-500">Score</span><p className="font-medium">{opportunities[0].opportunityScore.toFixed(1)}/100</p></div>
+   794→                  </div>
+   795→                </CardContent>
+   796→              </Card>
+   797→            )}
+   798→
+   799→            {/* Validated Opportunities Table */}
+   800→            <Card>
+   801→              <CardHeader className="flex flex-row items-start justify-between">
+   802→                <div>
+   803→                  <CardTitle className="text-xl">Validated Opportunities</CardTitle>
+   804→                  <CardDescription>Market opportunities that passed stringent validation checks.</CardDescription>
+   805→                </div>
+   806→                <Button variant="outline" size="sm" className="text-gray-600"><Download className="w-4 h-4 mr-1.5" /> Export CSV</Button>
+   807→              </CardHeader>
+   808→              <CardContent>
+   809→                <div className="flex items-center gap-3 mb-4">
+   810→                  <div className="relative flex-1">
+   811→                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+   812→                    <Input placeholder="Search opportunities..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
+   813→                  </div>
+   814→                  <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white">
+   815→                    <option value="all">All Statuses</option>
+   816→                    <option value="low">Low Risk</option>
+   817→                    <option value="medium">Medium Risk</option>
+   818→                    <option value="high">High Risk</option>
+   819→                  </select>
+   820→                </div>
+   821→                <div className="overflow-x-auto">
+   822→                  <table className="w-full text-sm">
+   823→                    <thead>
+   824→                      <tr className="bg-gray-50 border-b">
+   825→                        <th className="text-left px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Tier</th>
+   826→                        <th className="text-left px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Opportunity</th>
+   827→                        <th className="text-left px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Corridor</th>
+   828→                        <th className="text-left px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Type</th>
+   829→                        <th className="text-right px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Score</th>
+   830→                        <th className="text-right px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Capital</th>
+   831→                        <th className="text-right px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Profit</th>
+   832→                        <th className="text-right px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">ROI</th>
+   833→                        <th className="text-left px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Risk</th>
+   834→                        <th className="text-left px-4 py-3 text-gray-600 font-medium text-xs uppercase tracking-wider">Validation</th>
+   835→                      </tr>
+   836→                    </thead>
+   837→                    <tbody>
+   838→                      {filtered.slice(0, 20).map((opp, i) => {
+   839→                        const valStatus = opp.opportunityScore >= 70 && opp.riskScore < 50 ? 'verified' : opp.opportunityScore >= 50 ? 'partially_verified' : 'speculative'
+   840→                        return (
+   841→                          <tr key={i} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+   842→                            <td className="px-4 py-3"><span className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold ${TIER_BADGE[opp.tier] || TIER_BADGE.C}`}>{opp.tier}</span></td>
+   843→                            <td className="px-4 py-3"><span className="font-medium text-gray-900 text-xs">{opp.title.substring(0, 45)}</span></td>
+   844→                            <td className="px-4 py-3 text-xs">{COUNTRY_FLAGS[opp.sourceCountry]}{opp.sourceCountry} → {COUNTRY_FLAGS[opp.targetCountry]}{opp.targetCountry}</td>
+   845→                            <td className="px-4 py-3"><Badge variant="outline" className="text-xs font-normal">{opp.type.replace(/_/g, ' ')}</Badge></td>
+   846→                            <td className="px-4 py-3 text-right font-mono text-xs">{opp.opportunityScore.toFixed(1)}</td>
+   847→                            <td className="px-4 py-3 text-right text-xs">{fmt(opp.capitalRequired)}</td>
+   848→                            <td className="px-4 py-3 text-right text-xs text-emerald-600 font-medium">{fmt(opp.expectedProfit)}</td>
+   849→                            <td className="px-4 py-3 text-right text-xs text-emerald-600">{fmtROI(opp.expectedROI)}</td>
+   850→                            <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${RISK_BADGE[opp.riskLevel] || ''}`}>{opp.riskLevel} {opp.riskScore.toFixed(0)}</Badge></td>
+   851→                            <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${VALIDATION_STATUS[valStatus]?.color || ''}`}>{VALIDATION_STATUS[valStatus]?.label || 'Unknown'}</Badge></td>
+   852→                          </tr>
+   853→                        )
+   854→                      })}
+   855→                    </tbody>
+   856→                  </table>
+   857→                </div>
+   858→              </CardContent>
+   859→            </Card>
+   860→
+   861→            {/* Charts */}
+   862→            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   863→              <Card>
+   864→                <CardHeader className="pb-2"><CardTitle className="text-sm">Tier Distribution</CardTitle></CardHeader>
+   865→                <CardContent>
+   866→                  <ResponsiveContainer width="100%" height={220}>
+   867→                    <PieChart>
+   868→                      <Pie data={tierData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} label={({ name, value }) => `${name}: ${value}`} fontSize={10}>
+   869→                        <Cell fill="#eab308" /><Cell fill="#10b981" /><Cell fill="#3b82f6" /><Cell fill="#f97316" /><Cell fill="#ef4444" />
+   870→                      </Pie>
+   871→                      <Tooltip />
+   872→                    </PieChart>
+   873→                  </ResponsiveContainer>
+   874→                </CardContent>
+   875→              </Card>
+   876→              <Card>
+   877→                <CardHeader className="pb-2"><CardTitle className="text-sm">Risk vs Score</CardTitle></CardHeader>
+   878→                <CardContent>
+   879→                  <ResponsiveContainer width="100%" height={220}>
+   880→                    <ScatterChart>
+   881→                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   882→                      <XAxis dataKey="x" name="Risk" tick={{ fontSize: 9 }} label={{ value: 'Risk', position: 'bottom', fontSize: 9 }} />
+   883→                      <YAxis dataKey="y" name="Score" tick={{ fontSize: 9 }} label={{ value: 'Score', angle: -90, position: 'insideLeft', fontSize: 9 }} />
+   884→                      <ZAxis dataKey="z" range={[20, 200]} />
+   885→                      <Tooltip />
+   886→                      <Scatter data={opportunities.map(o => ({ x: o.riskScore, y: o.opportunityScore, z: Math.max(Math.log10(Math.abs(o.expectedProfit) + 1) * 5, 20) }))} fill="#10b981" fillOpacity={0.5} />
+   887→                    </ScatterChart>
+   888→                  </ResponsiveContainer>
+   889→                </CardContent>
+   890→              </Card>
+   891→            </div>
+   892→          </div>
+   893→        )}
+   894→      </main>
+   895→
+   896→      {/* ─── Footer ─── */}
+   897→      <footer className="border-t border-gray-200 bg-white mt-auto">
+   898→        <div className="max-w-7xl mx-auto px-6 py-6">
+   899→          <div className="flex items-center justify-between mb-4">
+   900→            <div className="flex items-center gap-2">
+   901→              <div className="w-7 h-7 rounded-md bg-emerald-500 flex items-center justify-center">
+   902→                <Radar className="w-4 h-4 text-white" />
+   903→              </div>
+   904→              <span className="text-sm font-semibold text-gray-800">Opportunity Intelligence Platform</span>
+   905→            </div>
+   906→            <div className="flex items-center gap-4 text-xs text-gray-400">
+   907→              <span>Privacy Policy</span>
+   908→              <span>Terms of Service</span>
+   909→            </div>
+   910→          </div>
+   911→          <p className="text-center text-xs text-gray-400">Personal AI-Powered Opportunity Radar — Solo Operator — Not SaaS</p>
+   912→          <p className="text-center text-xs text-gray-300 mt-1">&copy; 2026 OIP v1.0.0</p>
+   913→        </div>
+   914→      </footer>
+   915→    </div>
+   916→  )
+   917→}
+   918→
