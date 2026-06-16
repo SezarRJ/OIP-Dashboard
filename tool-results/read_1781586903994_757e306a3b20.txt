@@ -1,0 +1,1005 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState, useCallback } from 'react'
+     4→import {
+     5→  Radar, TrendingUp, ShieldAlert, DollarSign, Zap, Clock, MapPin, RefreshCw,
+     6→  ArrowUpRight, ArrowDownRight, Target, Briefcase, Eye, ChevronDown, ChevronUp,
+     7→  Search, Filter, Globe, AlertTriangle, CheckCircle2, XCircle, BarChart3, Star
+     8→} from 'lucide-react'
+     9→import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+    10→import { Badge } from '@/components/ui/badge'
+    11→import { Button } from '@/components/ui/button'
+    12→import { Input } from '@/components/ui/input'
+    13→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+    14→import { Progress } from '@/components/ui/progress'
+    15→import { Separator } from '@/components/ui/separator'
+    16→import { ScrollArea } from '@/components/ui/scroll-area'
+    17→import {
+    18→  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    19→  PieChart, Pie, Cell, ScatterChart, Scatter, ZAxis, Legend,
+    20→  RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar as RechartsRadar,
+    21→} from 'recharts'
+    22→
+    23→interface Opportunity {
+    24→  title: string
+    25→  type: string
+    26→  sourceCountry: string
+    27→  targetCountry: string
+    28→  productCategory: string
+    29→  whyExists: string
+    30→  windowEstimate: string
+    31→  isRepeatable: boolean
+    32→  confidence: number
+    33→  urgency: string
+    34→  capitalRequired: number
+    35→  expectedProfit: number
+    36→  expectedROI: number
+    37→  riskScore: number
+    38→  opportunityScore: number
+    39→  tier: string
+    40→  recommendation: string
+    41→  recommendationMsg: string
+    42→  riskLevel: string
+    43→  keyRisks: string[]
+    44→  cashCycleDays: number
+    45→  suppliersFound: number
+    46→  buyersFound: number
+    47→}
+    48→
+    49→interface Briefing {
+    50→  date: string
+    51→  totalOpportunities: number
+    52→  newIn24h: number
+    53→  totalPotentialProfit: number
+    54→  executiveSummary: string
+    55→  topRecommendation: string
+    56→  byCapitalTier: Record<string, { title: string; score: number; roi: number; risk: number }[]>
+    57→  byCategory: Record<string, { title: string; score: number }[]>
+    58→  forwardLooking: Record<string, { title: string }[]>
+    59→  marketCommentary: string
+    60→}
+    61→
+    62→interface Stats {
+    63→  companiesCollected: number
+    64→  productsCollected: number
+    65→  demandSignalsCollected: number
+    66→  marketIntelCollected: number
+    67→  opportunitiesDetected: number
+    68→  opportunitiesAnalyzed: number
+    69→  duration: string
+    70→}
+    71→
+    72→interface PipelineData {
+    73→  opportunities: Opportunity[]
+    74→  briefing: Briefing
+    75→  stats: Stats
+    76→}
+    77→
+    78→const COUNTRY_FLAGS: Record<string, string> = {
+    79→  TR: '🇹🇷', IQ: '🇮🇶', SY: '🇸🇾', IR: '🇮🇷', CN: '🇨🇳',
+    80→  SA: '🇸🇦', AE: '🇦🇪', QA: '🇶🇦', KW: '🇰🇼', OM: '🇴🇲', BH: '🇧🇭',
+    81→  DE: '🇩🇪', GB: '🇬🇧', KZ: '🇰🇿', EG: '🇪🇬', LY: '🇱🇾', DZ: '🇩🇿',
+    82→}
+    83→
+    84→const TIER_COLORS: Record<string, string> = {
+    85→  S: 'bg-yellow-500 text-yellow-950',
+    86→  A: 'bg-emerald-500 text-emerald-950',
+    87→  B: 'bg-blue-500 text-blue-950',
+    88→  C: 'bg-orange-500 text-orange-950',
+    89→  D: 'bg-red-500 text-red-950',
+    90→}
+    91→
+    92→const TYPE_COLORS: Record<string, string> = {
+    93→  trade_arbitrage: '#f59e0b',
+    94→  information_arbitrage: '#8b5cf6',
+    95→  supply_gap: '#ef4444',
+    96→  demand_gap: '#f97316',
+    97→  inventory_liquidation: '#ec4899',
+    98→  project_procurement: '#14b8a6',
+    99→  tender_opportunity: '#06b6d4',
+   100→  reconstruction: '#6366f1',
+   101→  regional_shortage: '#dc2626',
+   102→  emerging_demand: '#22c55e',
+   103→  regulatory_change: '#a855f7',
+   104→  shipping_route_advantage: '#0ea5e9',
+   105→  supplier_buyer_match: '#84cc16',
+   106→  brokerage: '#10b981',
+   107→}
+   108→
+   109→const RISK_COLORS: Record<string, string> = {
+   110→  low: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+   111→  medium: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+   112→  high: 'bg-orange-100 text-orange-800 border-orange-300',
+   113→  extreme: 'bg-red-100 text-red-800 border-red-300',
+   114→}
+   115→
+   116→const RECOMMENDATION_ICONS: Record<string, React.ReactNode> = {
+   117→  execute_now: <Zap className="w-3.5 h-3.5" />,
+   118→  investigate: <Search className="w-3.5 h-3.5" />,
+   119→  monitor: <Eye className="w-3.5 h-3.5" />,
+   120→  pass: <XCircle className="w-3.5 h-3.5" />,
+   121→}
+   122→
+   123→function formatCurrency(n: number): string {
+   124→  if (n >= 1e9) return `$${(n / 1e9).toFixed(1)}B`
+   125→  if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}M`
+   126→  if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}K`
+   127→  return `$${n.toFixed(0)}`
+   128→}
+   129→
+   130→function formatROI(n: number): string {
+   131→  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M%`
+   132→  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K%`
+   133→  return `${n.toFixed(1)}%`
+   134→}
+   135→
+   136→function ScoreBadge({ score, tier }: { score: number; tier: string }) {
+   137→  return (
+   138→    <div className="flex items-center gap-1.5">
+   139→      <span className={`inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-bold ${TIER_COLORS[tier] || TIER_COLORS.C}`}>
+   140→        {tier}
+   141→      </span>
+   142→      <span className="text-sm font-semibold text-foreground">{score.toFixed(1)}</span>
+   143→    </div>
+   144→  )
+   145→}
+   146→
+   147→function RiskBadge({ riskLevel, riskScore }: { riskLevel: string; riskScore: number }) {
+   148→  return (
+   149→    <Badge variant="outline" className={`${RISK_COLORS[riskLevel] || ''} text-xs font-medium`}>
+   150→      {riskLevel.charAt(0).toUpperCase() + riskLevel.slice(1)} {riskScore.toFixed(0)}
+   151→    </Badge>
+   152→  )
+   153→}
+   154→
+   155→function OpportunityCard({ opp, rank }: { opp: Opportunity; rank: number }) {
+   156→  const [expanded, setExpanded] = useState(false)
+   157→
+   158→  return (
+   159→    <Card className="group hover:shadow-md transition-all duration-200 border-l-4"
+   160→      style={{ borderLeftColor: TYPE_COLORS[opp.type] || '#6b7280' }}>
+   161→      <CardContent className="p-4">
+   162→        <div className="flex items-start justify-between gap-3">
+   163→          <div className="flex-1 min-w-0">
+   164→            <div className="flex items-center gap-2 mb-1.5">
+   165→              <span className="text-xs font-mono text-muted-foreground">#{rank}</span>
+   166→              <ScoreBadge score={opp.opportunityScore} tier={opp.tier} />
+   167→              <Badge variant="secondary" className="text-xs">
+   168→                {opp.type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+   169→              </Badge>
+   170→              {opp.urgency === 'critical' && (
+   171→                <Badge variant="destructive" className="text-xs">Urgent</Badge>
+   172→              )}
+   173→            </div>
+   174→            <h3 className="font-semibold text-sm leading-tight mb-1 truncate">{opp.title}</h3>
+   175→            <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
+   176→              <span className="flex items-center gap-1">
+   177→                <MapPin className="w-3 h-3" />
+   178→                {COUNTRY_FLAGS[opp.sourceCountry] || ''} {opp.sourceCountry}
+   179→                <ArrowUpRight className="w-3 h-3" />
+   180→                {COUNTRY_FLAGS[opp.targetCountry] || ''} {opp.targetCountry}
+   181→              </span>
+   182→              <span className="flex items-center gap-1">
+   183→                <Clock className="w-3 h-3" />
+   184→                {opp.cashCycleDays}d cycle
+   185→              </span>
+   186→            </div>
+   187→          </div>
+   188→          <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)} className="shrink-0">
+   189→            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+   190→          </Button>
+   191→        </div>
+   192→
+   193→        <div className="grid grid-cols-4 gap-3 mb-2">
+   194→          <div className="text-center">
+   195→            <p className="text-xs text-muted-foreground">Capital</p>
+   196→            <p className="text-sm font-semibold">{formatCurrency(opp.capitalRequired)}</p>
+   197→          </div>
+   198→          <div className="text-center">
+   199→            <p className="text-xs text-muted-foreground">Profit</p>
+   200→            <p className="text-sm font-semibold text-emerald-600">{formatCurrency(opp.expectedProfit)}</p>
+   201→          </div>
+   202→          <div className="text-center">
+   203→            <p className="text-xs text-muted-foreground">ROI</p>
+   204→            <p className="text-sm font-semibold text-emerald-600">{formatROI(opp.expectedROI)}</p>
+   205→          </div>
+   206→          <div className="text-center">
+   207→            <p className="text-xs text-muted-foreground">Risk</p>
+   208→            <RiskBadge riskLevel={opp.riskLevel} riskScore={opp.riskScore} />
+   209→          </div>
+   210→        </div>
+   211→
+   212→        {expanded && (
+   213→          <div className="mt-3 pt-3 border-t space-y-2">
+   214→            <div>
+   215→              <p className="text-xs font-medium text-muted-foreground mb-1">Why This Exists</p>
+   216→              <p className="text-xs text-foreground">{opp.whyExists}</p>
+   217→            </div>
+   218→            <div className="flex items-center gap-4 text-xs">
+   219→              <span>Window: <strong>{opp.windowEstimate}</strong></span>
+   220→              <span>Repeatable: <strong>{opp.isRepeatable ? 'Yes' : 'No'}</strong></span>
+   221→              <span>Confidence: <strong>{(opp.confidence * 100).toFixed(0)}%</strong></span>
+   222→            </div>
+   223→            {opp.keyRisks.length > 0 && (
+   224→              <div>
+   225→                <p className="text-xs font-medium text-muted-foreground mb-1">Key Risks</p>
+   226→                <div className="flex flex-wrap gap-1">
+   227→                  {opp.keyRisks.map((r, i) => (
+   228→                    <Badge key={i} variant="outline" className="text-xs text-red-700 border-red-300">
+   229→                      <AlertTriangle className="w-2.5 h-2.5 mr-1" />{r}
+   230→                    </Badge>
+   231→                  ))}
+   232→                </div>
+   233→              </div>
+   234→            )}
+   235→            <div className="flex items-center gap-2">
+   236→              <span className="text-xs font-medium text-muted-foreground">Recommendation:</span>
+   237→              <Badge className={`text-xs ${
+   238→                opp.recommendation === 'execute_now' ? 'bg-emerald-500' :
+   239→                opp.recommendation === 'investigate' ? 'bg-amber-500' :
+   240→                opp.recommendation === 'monitor' ? 'bg-blue-500' : 'bg-gray-500'
+   241→              }`}>
+   242→                {RECOMMENDATION_ICONS[opp.recommendation]}
+   243→                <span className="ml-1">{opp.recommendation.replace(/_/g, ' ').toUpperCase()}</span>
+   244→              </Badge>
+   245→            </div>
+   246→            <p className="text-xs text-muted-foreground italic">{opp.recommendationMsg}</p>
+   247→          </div>
+   248→        )}
+   249→      </CardContent>
+   250→    </Card>
+   251→  )
+   252→}
+   253→
+   254→export default function Home() {
+   255→  const [data, setData] = useState<PipelineData | null>(null)
+   256→  const [loading, setLoading] = useState(true)
+   257→  const [error, setError] = useState<string | null>(null)
+   258→  const [capitalInput, setCapitalInput] = useState('50000')
+   259→  const [capitalResult, setCapitalResult] = useState<unknown>(null)
+   260→  const [capitalLoading, setCapitalLoading] = useState(false)
+   261→  const [searchTerm, setSearchTerm] = useState('')
+   262→  const [filterType, setFilterType] = useState('all')
+   263→  const [filterTier, setFilterTier] = useState('all')
+   264→
+   265→  const fetchData = useCallback(async () => {
+   266→    setLoading(true)
+   267→    setError(null)
+   268→    try {
+   269→      const res = await fetch('/api/oip')
+   270→      if (!res.ok) throw new Error('Failed to fetch data')
+   271→      const json = await res.json()
+   272→      if (json.error) throw new Error(json.error)
+   273→      setData(json)
+   274→    } catch (err: unknown) {
+   275→      setError(err instanceof Error ? err.message : 'Failed to load pipeline data')
+   276→    } finally {
+   277→      setLoading(false)
+   278→    }
+   279→  }, [])
+   280→
+   281→  useEffect(() => { fetchData() }, [fetchData])
+   282→
+   283→  const handleCapitalQuery = async () => {
+   284→    setCapitalLoading(true)
+   285→    try {
+   286→      const res = await fetch(`/api/oip?action=capital&capital=${capitalInput}`)
+   287→      const json = await res.json()
+   288→      setCapitalResult(json)
+   289→    } catch {
+   290→      setCapitalResult({ error: 'Failed to calculate' })
+   291→    } finally {
+   292→      setCapitalLoading(false)
+   293→    }
+   294→  }
+   295→
+   296→  if (loading) {
+   297→    return (
+   298→      <div className="min-h-screen flex items-center justify-center bg-background">
+   299→        <div className="flex flex-col items-center gap-4">
+   300→          <div className="relative">
+   301→            <Radar className="w-16 h-16 text-primary animate-pulse" />
+   302→            <div className="absolute inset-0 flex items-center justify-center">
+   303→              <Target className="w-8 h-8 text-primary/60 animate-spin" style={{ animationDuration: '3s' }} />
+   304→            </div>
+   305→          </div>
+   306→          <div className="text-center">
+   307→            <p className="text-lg font-semibold">OIP Radar Scanning...</p>
+   308→            <p className="text-sm text-muted-foreground">Collecting data, detecting opportunities, analyzing risk</p>
+   309→          </div>
+   310→          <Progress className="w-64 h-2" />
+   311→        </div>
+   312→      </div>
+   313→    )
+   314→  }
+   315→
+   316→  if (error || !data) {
+   317→    return (
+   318→      <div className="min-h-screen flex items-center justify-center bg-background">
+   319→        <Card className="max-w-md w-full mx-4">
+   320→          <CardHeader>
+   321→            <CardTitle className="text-red-600 flex items-center gap-2">
+   322→              <AlertTriangle className="w-5 h-5" /> Pipeline Error
+   323→            </CardTitle>
+   324→          </CardHeader>
+   325→          <CardContent>
+   326→            <p className="text-sm text-muted-foreground mb-4">{error || 'Unknown error'}</p>
+   327→            <Button onClick={fetchData} className="w-full">
+   328→              <RefreshCw className="w-4 h-4 mr-2" /> Retry
+   329→            </Button>
+   330→          </CardContent>
+   331→        </Card>
+   332→      </div>
+   333→    )
+   334→  }
+   335→
+   336→  const { opportunities, briefing, stats } = data
+   337→
+   338→  // Filter opportunities
+   339→  const filtered = opportunities.filter(o => {
+   340→    const matchSearch = !searchTerm ||
+   341→      o.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+   342→      o.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
+   343→      o.productCategory.toLowerCase().includes(searchTerm.toLowerCase()) ||
+   344→      o.sourceCountry.toLowerCase().includes(searchTerm.toLowerCase()) ||
+   345→      o.targetCountry.toLowerCase().includes(searchTerm.toLowerCase())
+   346→    const matchType = filterType === 'all' || o.type === filterType
+   347→    const matchTier = filterTier === 'all' || o.tier === filterTier
+   348→    return matchSearch && matchType && matchTier
+   349→  })
+   350→
+   351→  // Chart data
+   352→  const typeCounts = opportunities.reduce<Record<string, number>>((acc, o) => {
+   353→    acc[o.type] = (acc[o.type] || 0) + 1
+   354→    return acc
+   355→  }, {})
+   356→  const typeChartData = Object.entries(typeCounts).map(([name, value]) => ({
+   357→    name: name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+   358→    value,
+   359→    color: TYPE_COLORS[name] || '#6b7280',
+   360→  }))
+   361→
+   362→  const tierCounts = opportunities.reduce<Record<string, number>>((acc, o) => {
+   363→    acc[o.tier] = (acc[o.tier] || 0) + 1
+   364→    return acc
+   365→  }, {})
+   366→  const tierChartData = Object.entries(tierCounts)
+   367→    .sort(([a], [b]) => a.localeCompare(b))
+   368→    .map(([name, value]) => ({ name: `Tier ${name}`, value }))
+   369→
+   370→  const scatterData = opportunities.map(o => ({
+   371→    x: o.riskScore,
+   372→    y: o.opportunityScore,
+   373→    z: Math.max(Math.log10(Math.abs(o.expectedProfit) + 1) * 5, 20),
+   374→    name: o.title.substring(0, 30),
+   375→    profit: o.expectedProfit,
+   376→  }))
+   377→
+   378→  const corridorCounts: Record<string, number> = {}
+   379→  opportunities.forEach(o => {
+   380→    const key = `${o.sourceCountry} → ${o.targetCountry}`
+   381→    corridorCounts[key] = (corridorCounts[key] || 0) + 1
+   382→  })
+   383→  const corridorData = Object.entries(corridorCounts)
+   384→    .sort(([, a], [, b]) => b - a)
+   385→    .slice(0, 10)
+   386→    .map(([name, count]) => ({ name, count }))
+   387→
+   388→  const uniqueTypes = [...new Set(opportunities.map(o => o.type))].sort()
+   389→
+   390→  // Stats for top cards
+   391→  const avgScore = opportunities.length > 0
+   392→    ? opportunities.reduce((sum, o) => sum + o.opportunityScore, 0) / opportunities.length : 0
+   393→  const avgRisk = opportunities.length > 0
+   394→    ? opportunities.reduce((sum, o) => sum + o.riskScore, 0) / opportunities.length : 0
+   395→  const tierAPlus = opportunities.filter(o => o.tier === 'S' || o.tier === 'A').length
+   396→
+   397→  // Radar chart for top opportunity dimensions
+   398→  const topOpp = opportunities[0]
+   399→  const radarData = topOpp ? [
+   400→    { dimension: 'Score', value: topOpp.opportunityScore },
+   401→    { dimension: 'Profit', value: Math.min(100, Math.log10(Math.abs(topOpp.expectedProfit) + 1) * 15) },
+   402→    { dimension: 'ROI', value: Math.min(100, topOpp.expectedROI > 100 ? 90 : topOpp.expectedROI) },
+   403→    { dimension: 'Confidence', value: topOpp.confidence * 100 },
+   404→    { dimension: 'Low Risk', value: 100 - topOpp.riskScore },
+   405→    { dimension: 'Speed', value: topOpp.cashCycleDays <= 7 ? 100 : topOpp.cashCycleDays <= 30 ? 75 : topOpp.cashCycleDays <= 60 ? 50 : 25 },
+   406→  ] : []
+   407→
+   408→  const capitalData = capitalResult as {
+   409→    available_capital?: number
+   410→    recommended_allocation?: number
+   411→    remaining_capital?: number
+   412→    num_opportunities?: number
+   413→    total_expected_profit?: number
+   414→    blended_roi?: number
+   415→    recommendations?: {
+   416→      opportunity: { title: string; source_country: string; target_country: string; product_category: string }
+   417→      score: number
+   418→      tier: string
+   419→      capitalRequired: number
+   420→      expectedProfit: number
+   421→      expectedROI: number
+   422→      riskScore: number
+   423→    }[]
+   424→    error?: string
+   425→  } | null
+   426→
+   427→  return (
+   428→    <div className="min-h-screen bg-background">
+   429→      {/* Header */}
+   430→      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
+   431→        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+   432→          <div className="flex items-center gap-3">
+   433→            <div className="relative">
+   434→              <Radar className="w-8 h-8 text-primary" />
+   435→              <Target className="w-4 h-4 text-primary/60 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+   436→            </div>
+   437→            <div>
+   438→              <h1 className="text-lg font-bold tracking-tight">Opportunity Intelligence Platform</h1>
+   439→              <p className="text-xs text-muted-foreground">AI-Powered Opportunity Radar • v1.0.0</p>
+   440→            </div>
+   441→          </div>
+   442→          <div className="flex items-center gap-3">
+   443→            <Badge variant="outline" className="text-xs">
+   444→              <Globe className="w-3 h-3 mr-1" />
+   445→              {stats.companiesCollected}C / {stats.productsCollected}P / {stats.demandSignalsCollected}D / {stats.marketIntelCollected}I
+   446→            </Badge>
+   447→            <Button variant="outline" size="sm" onClick={fetchData}>
+   448→              <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
+   449→            </Button>
+   450→          </div>
+   451→        </div>
+   452→      </header>
+   453→
+   454→      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+   455→        {/* Stats Row */}
+   456→        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+   457→          <Card>
+   458→            <CardContent className="p-3 text-center">
+   459→              <p className="text-xs text-muted-foreground">Opportunities</p>
+   460→              <p className="text-2xl font-bold">{opportunities.length}</p>
+   461→            </CardContent>
+   462→          </Card>
+   463→          <Card>
+   464→            <CardContent className="p-3 text-center">
+   465→              <p className="text-xs text-muted-foreground">S/A Tier</p>
+   466→              <p className="text-2xl font-bold text-emerald-600">{tierAPlus}</p>
+   467→            </CardContent>
+   468→          </Card>
+   469→          <Card>
+   470→            <CardContent className="p-3 text-center">
+   471→              <p className="text-xs text-muted-foreground">Avg Score</p>
+   472→              <p className="text-2xl font-bold">{avgScore.toFixed(1)}</p>
+   473→            </CardContent>
+   474→          </Card>
+   475→          <Card>
+   476→            <CardContent className="p-3 text-center">
+   477→              <p className="text-xs text-muted-foreground">Avg Risk</p>
+   478→              <p className="text-2xl font-bold text-amber-600">{avgRisk.toFixed(1)}</p>
+   479→            </CardContent>
+   480→          </Card>
+   481→          <Card>
+   482→            <CardContent className="p-3 text-center">
+   483→              <p className="text-xs text-muted-foreground">Potential Profit</p>
+   484→              <p className="text-2xl font-bold text-emerald-600">{formatCurrency(briefing?.totalPotentialProfit || 0)}</p>
+   485→            </CardContent>
+   486→          </Card>
+   487→          <Card>
+   488→            <CardContent className="p-3 text-center">
+   489→              <p className="text-xs text-muted-foreground">New (24h)</p>
+   490→              <p className="text-2xl font-bold">{briefing?.newIn24h || 0}</p>
+   491→            </CardContent>
+   492→          </Card>
+   493→        </div>
+   494→
+   495→        {/* Top Recommendation + Radar Chart */}
+   496→        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+   497→          <Card className="lg:col-span-2 border-l-4 border-l-emerald-500">
+   498→            <CardHeader className="pb-2">
+   499→              <CardTitle className="text-base flex items-center gap-2">
+   500→                <Star className="w-5 h-5 text-yellow-500" /> Top Recommendation
+   501→              </CardTitle>
+   502→            </CardHeader>
+   503→            <CardContent>
+   504→              {topOpp && (
+   505→                <div className="space-y-3">
+   506→                  <div className="flex items-center gap-3">
+   507→                    <ScoreBadge score={topOpp.opportunityScore} tier={topOpp.tier} />
+   508→                    <h2 className="text-lg font-semibold">{topOpp.title}</h2>
+   509→                  </div>
+   510→                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+   511→                    <div><span className="text-muted-foreground">Corridor</span><p className="font-medium">{COUNTRY_FLAGS[topOpp.sourceCountry]} {topOpp.sourceCountry} → {COUNTRY_FLAGS[topOpp.targetCountry]} {topOpp.targetCountry}</p></div>
+   512→                    <div><span className="text-muted-foreground">Type</span><p className="font-medium">{topOpp.type.replace(/_/g, ' ')}</p></div>
+   513→                    <div><span className="text-muted-foreground">Capital</span><p className="font-medium">{formatCurrency(topOpp.capitalRequired)}</p></div>
+   514→                    <div><span className="text-muted-foreground">Profit</span><p className="font-medium text-emerald-600">{formatCurrency(topOpp.expectedProfit)}</p></div>
+   515→                    <div><span className="text-muted-foreground">ROI</span><p className="font-medium text-emerald-600">{formatROI(topOpp.expectedROI)}</p></div>
+   516→                  </div>
+   517→                  <p className="text-sm text-muted-foreground">{topOpp.whyExists}</p>
+   518→                  <Badge className={`${
+   519→                    topOpp.recommendation === 'execute_now' ? 'bg-emerald-500' :
+   520→                    topOpp.recommendation === 'investigate' ? 'bg-amber-500' : 'bg-blue-500'
+   521→                  }`}>
+   522→                    {RECOMMENDATION_ICONS[topOpp.recommendation]}
+   523→                    <span className="ml-1">{topOpp.recommendation.replace(/_/g, ' ').toUpperCase()}</span>
+   524→                  </Badge>
+   525→                </div>
+   526→              )}
+   527→            </CardContent>
+   528→          </Card>
+   529→
+   530→          <Card>
+   531→            <CardHeader className="pb-2">
+   532→              <CardTitle className="text-base">Top Opportunity Profile</CardTitle>
+   533→            </CardHeader>
+   534→            <CardContent>
+   535→              {radarData.length > 0 && (
+   536→                <ResponsiveContainer width="100%" height={220}>
+   537→                  <RadarChart data={radarData}>
+   538→                    <PolarGrid />
+   539→                    <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 10 }} />
+   540→                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 8 }} />
+   541→                    <RechartsRadar name="Score" dataKey="value" stroke="#10b981" fill="#10b981" fillOpacity={0.3} />
+   542→                  </RadarChart>
+   543→                </ResponsiveContainer>
+   544→              )}
+   545→            </CardContent>
+   546→          </Card>
+   547→        </div>
+   548→
+   549→        {/* Charts */}
+   550→        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+   551→          <Card>
+   552→            <CardHeader className="pb-2">
+   553→              <CardTitle className="text-sm">By Opportunity Type</CardTitle>
+   554→            </CardHeader>
+   555→            <CardContent>
+   556→              <ResponsiveContainer width="100%" height={250}>
+   557→                <PieChart>
+   558→                  <Pie data={typeChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80}
+   559→                    label={({ name, percent }) => `${name.substring(0, 12)} ${(percent * 100).toFixed(0)}%`}
+   560→                    labelLine={false} fontSize={9}>
+   561→                    {typeChartData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+   562→                  </Pie>
+   563→                  <Tooltip />
+   564→                </PieChart>
+   565→              </ResponsiveContainer>
+   566→            </CardContent>
+   567→          </Card>
+   568→
+   569→          <Card>
+   570→            <CardHeader className="pb-2">
+   571→              <CardTitle className="text-sm">Risk vs Score</CardTitle>
+   572→            </CardHeader>
+   573→            <CardContent>
+   574→              <ResponsiveContainer width="100%" height={250}>
+   575→                <ScatterChart>
+   576→                  <CartesianGrid strokeDasharray="3 3" />
+   577→                  <XAxis dataKey="x" name="Risk" tick={{ fontSize: 9 }} label={{ value: 'Risk', position: 'bottom', fontSize: 9 }} />
+   578→                  <YAxis dataKey="y" name="Score" tick={{ fontSize: 9 }} label={{ value: 'Score', angle: -90, position: 'insideLeft', fontSize: 9 }} />
+   579→                  <ZAxis dataKey="z" range={[20, 400]} />
+   580→                  <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ payload }) => {
+   581→                    if (!payload?.length) return null
+   582→                    const d = payload[0].payload
+   583→                    return <div className="bg-popover border rounded p-2 text-xs"><p className="font-medium">{d.name}</p><p>Risk: {d.x?.toFixed(1)} | Score: {d.y?.toFixed(1)}</p><p>Profit: {formatCurrency(d.profit)}</p></div>
+   584→                  }} />
+   585→                  <Scatter data={scatterData} fill="#10b981" fillOpacity={0.6} />
+   586→                </ScatterChart>
+   587→              </ResponsiveContainer>
+   588→            </CardContent>
+   589→          </Card>
+   590→
+   591→          <Card>
+   592→            <CardHeader className="pb-2">
+   593→              <CardTitle className="text-sm">Top Trade Corridors</CardTitle>
+   594→            </CardHeader>
+   595→            <CardContent>
+   596→              <ResponsiveContainer width="100%" height={250}>
+   597→                <BarChart data={corridorData} layout="vertical">
+   598→                  <CartesianGrid strokeDasharray="3 3" />
+   599→                  <XAxis type="number" tick={{ fontSize: 9 }} />
+   600→                  <YAxis dataKey="name" type="category" tick={{ fontSize: 9 }} width={80} />
+   601→                  <Tooltip />
+   602→                  <Bar dataKey="count" fill="#10b981" radius={[0, 4, 4, 0]} />
+   603→                </BarChart>
+   604→              </ResponsiveContainer>
+   605→            </CardContent>
+   606→          </Card>
+   607→        </div>
+   608→
+   609→        {/* Capital Deployment Calculator */}
+   610→        <Card className="border-l-4 border-l-primary">
+   611→          <CardHeader className="pb-2">
+   612→            <CardTitle className="text-base flex items-center gap-2">
+   613→              <DollarSign className="w-5 h-5" /> Capital Deployment Calculator
+   614→            </CardTitle>
+   615→            <CardDescription>&quot;If I had $X today, where should I deploy it?&quot;</CardDescription>
+   616→          </CardHeader>
+   617→          <CardContent>
+   618→            <div className="flex items-center gap-3 mb-4">
+   619→              <div className="relative flex-1 max-w-xs">
+   620→                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+   621→                <Input
+   622→                  type="number"
+   623→                  value={capitalInput}
+   624→                  onChange={(e) => setCapitalInput(e.target.value)}
+   625→                  placeholder="Enter capital amount"
+   626→                  className="pl-7"
+   627→                />
+   628→              </div>
+   629→              <Button onClick={handleCapitalQuery} disabled={capitalLoading}>
+   630→                {capitalLoading ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Target className="w-4 h-4 mr-2" />}
+   631→                Calculate
+   632→              </Button>
+   633→            </div>
+   634→
+   635→            {capitalData && !capitalData.error && (
+   636→              <div className="space-y-4">
+   637→                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+   638→                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+   639→                    <p className="text-xs text-muted-foreground">Available</p>
+   640→                    <p className="text-lg font-bold">{formatCurrency(capitalData.available_capital || 0)}</p>
+   641→                  </div>
+   642→                  <div className="text-center p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-lg">
+   643→                    <p className="text-xs text-muted-foreground">Allocated</p>
+   644→                    <p className="text-lg font-bold text-emerald-600">{formatCurrency(capitalData.recommended_allocation || 0)}</p>
+   645→                  </div>
+   646→                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+   647→                    <p className="text-xs text-muted-foreground">Remaining</p>
+   648→                    <p className="text-lg font-bold">{formatCurrency(capitalData.remaining_capital || 0)}</p>
+   649→                  </div>
+   650→                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+   651→                    <p className="text-xs text-muted-foreground">Expected Profit</p>
+   652→                    <p className="text-lg font-bold text-emerald-600">{formatCurrency(capitalData.total_expected_profit || 0)}</p>
+   653→                  </div>
+   654→                  <div className="text-center p-3 bg-muted/50 rounded-lg">
+   655→                    <p className="text-xs text-muted-foreground">Blended ROI</p>
+   656→                    <p className="text-lg font-bold text-emerald-600">{(capitalData.blended_roi || 0).toFixed(1)}%</p>
+   657→                  </div>
+   658→                </div>
+   659→
+   660→                {capitalData.recommendations && capitalData.recommendations.length > 0 && (
+   661→                  <div className="space-y-2">
+   662→                    <h4 className="text-sm font-semibold">Recommended Portfolio</h4>
+   663→                    {capitalData.recommendations.map((rec, i) => (
+   664→                      <div key={i} className="flex items-center justify-between p-3 border rounded-lg text-sm">
+   665→                        <div className="flex items-center gap-2 min-w-0">
+   666→                          <span className="text-xs font-mono">#{i + 1}</span>
+   667→                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold ${TIER_COLORS[rec.tier] || TIER_COLORS.C}`}>{rec.tier}</span>
+   668→                          <span className="truncate font-medium">{rec.opportunity.title}</span>
+   669→                        </div>
+   670→                        <div className="flex items-center gap-4 shrink-0">
+   671→                          <span className="text-muted-foreground">{formatCurrency(rec.capitalRequired)}</span>
+   672→                          <span className="text-emerald-600 font-semibold">{formatCurrency(rec.expectedProfit)}</span>
+   673→                          <span className="text-emerald-600">{formatROI(rec.expectedROI)}</span>
+   674→                        </div>
+   675→                      </div>
+   676→                    ))}
+   677→                  </div>
+   678→                )}
+   679→
+   680→                {capitalData.recommendations && capitalData.recommendations.length > 0 && (
+   681→                  <ResponsiveContainer width="100%" height={200}>
+   682→                    <BarChart data={capitalData.recommendations.map((r, i) => ({
+   683→                      name: `#${i + 1} ${r.opportunity.title.substring(0, 20)}`,
+   684→                      profit: r.expectedProfit,
+   685→                      capital: r.capitalRequired,
+   686→                    }))}>
+   687→                      <CartesianGrid strokeDasharray="3 3" />
+   688→                      <XAxis dataKey="name" tick={{ fontSize: 8 }} />
+   689→                      <YAxis tick={{ fontSize: 9 }} />
+   690→                      <Tooltip />
+   691→                      <Legend />
+   692→                      <Bar dataKey="capital" fill="#6366f1" name="Capital Required" radius={[4, 4, 0, 0]} />
+   693→                      <Bar dataKey="profit" fill="#10b981" name="Expected Profit" radius={[4, 4, 0, 0]} />
+   694→                    </BarChart>
+   695→                  </ResponsiveContainer>
+   696→                )}
+   697→              </div>
+   698→            )}
+   699→
+   700→            {capitalData?.error && (
+   701→              <p className="text-sm text-red-500">{capitalData.error}</p>
+   702→            )}
+   703→          </CardContent>
+   704→        </Card>
+   705→
+   706→        {/* Main Tabs */}
+   707→        <Tabs defaultValue="opportunities" className="w-full">
+   708→          <TabsList className="grid w-full grid-cols-4">
+   709→            <TabsTrigger value="opportunities" className="text-xs sm:text-sm">
+   710→              <Briefcase className="w-3.5 h-3.5 mr-1" /> Opportunities
+   711→            </TabsTrigger>
+   712→            <TabsTrigger value="briefing" className="text-xs sm:text-sm">
+   713→              <BarChart3 className="w-3.5 h-3.5 mr-1" /> Briefing
+   714→            </TabsTrigger>
+   715→            <TabsTrigger value="tiers" className="text-xs sm:text-sm">
+   716→              <ShieldAlert className="w-3.5 h-3.5 mr-1" /> Tiers
+   717→            </TabsTrigger>
+   718→            <TabsTrigger value="forward" className="text-xs sm:text-sm">
+   719→              <TrendingUp className="w-3.5 h-3.5 mr-1" /> Forward
+   720→            </TabsTrigger>
+   721→          </TabsList>
+   722→
+   723→          {/* Opportunities Tab */}
+   724→          <TabsContent value="opportunities" className="mt-4 space-y-4">
+   725→            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+   726→              <div className="relative flex-1 w-full sm:max-w-sm">
+   727→                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+   728→                <Input
+   729→                  placeholder="Search opportunities..."
+   730→                  value={searchTerm}
+   731→                  onChange={(e) => setSearchTerm(e.target.value)}
+   732→                  className="pl-8"
+   733→                />
+   734→              </div>
+   735→              <div className="flex items-center gap-2">
+   736→                <Filter className="w-4 h-4 text-muted-foreground" />
+   737→                <select
+   738→                  value={filterType}
+   739→                  onChange={(e) => setFilterType(e.target.value)}
+   740→                  className="text-xs border rounded-md px-2 py-1.5 bg-background"
+   741→                >
+   742→                  <option value="all">All Types</option>
+   743→                  {uniqueTypes.map(t => (
+   744→                    <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
+   745→                  ))}
+   746→                </select>
+   747→                <select
+   748→                  value={filterTier}
+   749→                  onChange={(e) => setFilterTier(e.target.value)}
+   750→                  className="text-xs border rounded-md px-2 py-1.5 bg-background"
+   751→                >
+   752→                  <option value="all">All Tiers</option>
+   753→                  {['S', 'A', 'B', 'C', 'D'].map(t => (
+   754→                    <option key={t} value={t}>Tier {t}</option>
+   755→                  ))}
+   756→                </select>
+   757→              </div>
+   758→              <span className="text-xs text-muted-foreground">{filtered.length} results</span>
+   759→            </div>
+   760→
+   761→            <ScrollArea className="max-h-[800px]">
+   762→              <div className="space-y-3 pr-3">
+   763→                {filtered.map((opp, i) => (
+   764→                  <OpportunityCard key={i} opp={opp} rank={i + 1} />
+   765→                ))}
+   766→                {filtered.length === 0 && (
+   767→                  <div className="text-center py-12 text-muted-foreground">
+   768→                    <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
+   769→                    <p>No opportunities match your filters</p>
+   770→                  </div>
+   771→                )}
+   772→              </div>
+   773→            </ScrollArea>
+   774→          </TabsContent>
+   775→
+   776→          {/* Briefing Tab */}
+   777→          <TabsContent value="briefing" className="mt-4 space-y-4">
+   778→            <Card>
+   779→              <CardHeader>
+   780→                <CardTitle className="text-base">Executive Summary — {briefing?.date}</CardTitle>
+   781→              </CardHeader>
+   782→              <CardContent>
+   783→                <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">
+   784→                  {briefing?.executiveSummary}
+   785→                </pre>
+   786→              </CardContent>
+   787→            </Card>
+   788→
+   789→            <Card>
+   790→              <CardHeader>
+   791→                <CardTitle className="text-base">Top Recommendation</CardTitle>
+   792→              </CardHeader>
+   793→              <CardContent>
+   794→                <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">
+   795→                  {briefing?.topRecommendation}
+   796→                </pre>
+   797→              </CardContent>
+   798→            </Card>
+   799→
+   800→            <Card>
+   801→              <CardHeader>
+   802→                <CardTitle className="text-base">Market Commentary</CardTitle>
+   803→              </CardHeader>
+   804→              <CardContent>
+   805→                <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">
+   806→                  {briefing?.marketCommentary}
+   807→                </pre>
+   808→              </CardContent>
+   809→            </Card>
+   810→
+   811→            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   812→              <Card>
+   813→                <CardHeader className="pb-2">
+   814→                  <CardTitle className="text-sm">By Capital Tier</CardTitle>
+   815→                </CardHeader>
+   816→                <CardContent>
+   817→                  <div className="space-y-3">
+   818→                    {briefing?.byCapitalTier && Object.entries(briefing.byCapitalTier).map(([tier, items]) => (
+   819→                      <div key={tier}>
+   820→                        <p className="text-xs font-semibold text-muted-foreground mb-1 uppercase">{tier.replace(/([A-Z])/g, ' $1').replace(/under/g, 'Under ')}</p>
+   821→                        {items.length > 0 ? items.map((item, i) => (
+   822→                          <p key={i} className="text-xs ml-2">
+   823→                            <span className="font-medium">{item.title.substring(0, 50)}</span>
+   824→                            <span className="text-muted-foreground"> — Score: {item.score?.toFixed(0)}, ROI: {item.roi?.toFixed(0)}%</span>
+   825→                          </p>
+   826→                        )) : <p className="text-xs text-muted-foreground ml-2">(none)</p>}
+   827→                      </div>
+   828→                    ))}
+   829→                  </div>
+   830→                </CardContent>
+   831→              </Card>
+   832→
+   833→              <Card>
+   834→                <CardHeader className="pb-2">
+   835→                  <CardTitle className="text-sm">By Category</CardTitle>
+   836→                </CardHeader>
+   837→                <CardContent>
+   838→                  <div className="space-y-2">
+   839→                    {briefing?.byCategory && Object.entries(briefing.byCategory).map(([cat, items]) => (
+   840→                      <div key={cat}>
+   841→                        <p className="text-xs font-semibold text-muted-foreground uppercase">{cat}</p>
+   842→                        {items.length > 0 ? items.map((item, i) => (
+   843→                          <p key={i} className="text-xs ml-2">
+   844→                            <span className="font-medium">{item.title.substring(0, 50)}</span>
+   845→                            <span className="text-muted-foreground"> — Score: {item.score?.toFixed(0)}</span>
+   846→                          </p>
+   847→                        )) : <p className="text-xs text-muted-foreground ml-2">(none)</p>}
+   848→                      </div>
+   849→                    ))}
+   850→                  </div>
+   851→                </CardContent>
+   852→              </Card>
+   853→            </div>
+   854→          </TabsContent>
+   855→
+   856→          {/* Tiers Tab */}
+   857→          <TabsContent value="tiers" className="mt-4 space-y-4">
+   858→            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   859→              <Card>
+   860→                <CardHeader className="pb-2">
+   861→                  <CardTitle className="text-sm">Tier Distribution</CardTitle>
+   862→                </CardHeader>
+   863→                <CardContent>
+   864→                  <ResponsiveContainer width="100%" height={250}>
+   865→                    <PieChart>
+   866→                      <Pie data={tierChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80}
+   867→                        label={({ name, value }) => `${name}: ${value}`} fontSize={11}>
+   868→                        <Cell fill="#eab308" /> {/* S */}
+   869→                        <Cell fill="#10b981" /> {/* A */}
+   870→                        <Cell fill="#3b82f6" /> {/* B */}
+   871→                        <Cell fill="#f97316" /> {/* C */}
+   872→                        <Cell fill="#ef4444" /> {/* D */}
+   873→                      </Pie>
+   874→                      <Tooltip />
+   875→                    </PieChart>
+   876→                  </ResponsiveContainer>
+   877→                </CardContent>
+   878→              </Card>
+   879→
+   880→              <Card>
+   881→                <CardHeader className="pb-2">
+   882→                  <CardTitle className="text-sm">Tier Breakdown</CardTitle>
+   883→                </CardHeader>
+   884→                <CardContent>
+   885→                  <div className="space-y-3">
+   886→                    {['S', 'A', 'B', 'C', 'D'].map(tier => {
+   887→                      const tierOpps = opportunities.filter(o => o.tier === tier)
+   888→                      if (tierOpps.length === 0) return null
+   889→                      const avgProfit = tierOpps.reduce((s, o) => s + o.expectedProfit, 0) / tierOpps.length
+   890→                      const avgROI = tierOpps.reduce((s, o) => s + o.expectedROI, 0) / tierOpps.length
+   891→                      return (
+   892→                        <div key={tier} className="flex items-center gap-3">
+   893→                          <span className={`inline-flex items-center justify-center w-8 h-8 rounded text-sm font-bold ${TIER_COLORS[tier]}`}>
+   894→                            {tier}
+   895→                          </span>
+   896→                          <div className="flex-1">
+   897→                            <div className="flex items-center justify-between">
+   898→                              <span className="text-sm font-medium">{tierOpps.length} opportunities</span>
+   899→                              <span className="text-xs text-muted-foreground">Avg Profit: {formatCurrency(avgProfit)}</span>
+   900→                            </div>
+   901→                            <Progress value={(tierOpps.length / opportunities.length) * 100} className="h-1.5 mt-1" />
+   902→                          </div>
+   903→                        </div>
+   904→                      )
+   905→                    })}
+   906→                  </div>
+   907→                </CardContent>
+   908→              </Card>
+   909→            </div>
+   910→
+   911→            {/* Tier detail lists */}
+   912→            {['S', 'A', 'B', 'C', 'D'].map(tier => {
+   913→              const tierOpps = opportunities.filter(o => o.tier === tier)
+   914→              if (tierOpps.length === 0) return null
+   915→              return (
+   916→                <Card key={tier}>
+   917→                  <CardHeader className="pb-2">
+   918→                    <CardTitle className="text-sm flex items-center gap-2">
+   919→                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold ${TIER_COLORS[tier]}`}>{tier}</span>
+   920→                      Tier {tier} — {tierOpps.length} Opportunities
+   921→                    </CardTitle>
+   922→                  </CardHeader>
+   923→                  <CardContent>
+   924→                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+   925→                      {tierOpps.map((opp, i) => (
+   926→                        <div key={i} className="flex items-center gap-2 p-2 border rounded-lg text-xs">
+   927→                          <span className="font-medium truncate flex-1">{opp.title.substring(0, 45)}</span>
+   928→                          <span className="text-muted-foreground shrink-0">{formatCurrency(opp.expectedProfit)}</span>
+   929→                          <RiskBadge riskLevel={opp.riskLevel} riskScore={opp.riskScore} />
+   930→                        </div>
+   931→                      ))}
+   932→                    </div>
+   933→                  </CardContent>
+   934→                </Card>
+   935→              )
+   936→            })}
+   937→          </TabsContent>
+   938→
+   939→          {/* Forward-Looking Tab */}
+   940→          <TabsContent value="forward" className="mt-4 space-y-4">
+   941→            <Card>
+   942→              <CardHeader>
+   943→                <CardTitle className="text-base flex items-center gap-2">
+   944→                  <TrendingUp className="w-5 h-5" /> Forward-Looking Opportunities
+   945→                </CardTitle>
+   946→                <CardDescription>Emerging opportunities by time horizon</CardDescription>
+   947→              </CardHeader>
+   948→              <CardContent>
+   949→                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+   950→                  {briefing?.forwardLooking && Object.entries(briefing.forwardLooking).map(([horizon, items]) => (
+   951→                    <Card key={horizon}>
+   952→                      <CardHeader className="pb-2">
+   953→                        <CardTitle className="text-sm">{horizon === '3mo' ? '3 Months' : horizon === '6mo' ? '6 Months' : horizon === '12mo' ? '12 Months' : '24 Months'}</CardTitle>
+   954→                      </CardHeader>
+   955→                      <CardContent>
+   956→                        {items.length > 0 ? items.map((item, i) => (
+   957→                          <p key={i} className="text-xs mb-1.5 flex items-center gap-1.5">
+   958→                            <ArrowUpRight className="w-3 h-3 text-emerald-500 shrink-0" />
+   959→                            <span className="truncate">{item.title.substring(0, 45)}</span>
+   960→                          </p>
+   961→                        )) : <p className="text-xs text-muted-foreground">No emerging opportunities detected</p>}
+   962→                      </CardContent>
+   963→                    </Card>
+   964→                  ))}
+   965→                </div>
+   966→              </CardContent>
+   967→            </Card>
+   968→
+   969→            {/* Emerging trends analysis */}
+   970→            <Card>
+   971→              <CardHeader>
+   972→                <CardTitle className="text-sm">Opportunity Pipeline Trend</CardTitle>
+   973→              </CardHeader>
+   974→              <CardContent>
+   975→                <ResponsiveContainer width="100%" height={250}>
+   976→                  <BarChart data={[
+   977→                    { horizon: '3 Months', count: briefing?.forwardLooking?.['3mo']?.length || 0 },
+   978→                    { horizon: '6 Months', count: briefing?.forwardLooking?.['6mo']?.length || 0 },
+   979→                    { horizon: '12 Months', count: briefing?.forwardLooking?.['12mo']?.length || 0 },
+   980→                    { horizon: '24 Months', count: briefing?.forwardLooking?.['24mo']?.length || 0 },
+   981→                  ]}>
+   982→                    <CartesianGrid strokeDasharray="3 3" />
+   983→                    <XAxis dataKey="horizon" tick={{ fontSize: 10 }} />
+   984→                    <YAxis tick={{ fontSize: 10 }} />
+   985→                    <Tooltip />
+   986→                    <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} name="Emerging Opportunities" />
+   987→                  </BarChart>
+   988→                </ResponsiveContainer>
+   989→              </CardContent>
+   990→            </Card>
+   991→          </TabsContent>
+   992→        </Tabs>
+   993→      </main>
+   994→
+   995→      {/* Footer */}
+   996→      <footer className="border-t mt-auto">
+   997→        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between text-xs text-muted-foreground">
+   998→          <span>OIP v1.0.0 • Solo Operator • Not SaaS</span>
+   999→          <span>Last updated: {new Date().toLocaleString()}</span>
+  1000→        </div>
+  1001→      </footer>
+  1002→    </div>
+  1003→  )
+  1004→}
+  1005→
