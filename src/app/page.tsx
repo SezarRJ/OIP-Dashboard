@@ -97,12 +97,18 @@ function fmtROI(n: number): string {
   return `${v.toFixed(1)}%`
 }
 
-// ─── Empty Data (populated from API) ───
-const DATA_SOURCES: Record<string, unknown>[] = []
-const RAW_DATA_ENTRIES: Record<string, unknown>[] = []
-const CLEANED_ENTRIES: Record<string, unknown>[] = []
-const ENTITY_ENTRIES: Record<string, unknown>[] = []
-const SIGNAL_ENTRIES: Record<string, unknown>[] = []
+// ─── Supplementary Data (populated from API) ───
+interface PipelineDataFull extends PipelineData {
+  dataSources?: Record<string, unknown>[]
+  rawData?: Record<string, unknown>[]
+  cleanedData?: Record<string, unknown>[]
+  entities?: Record<string, unknown>[]
+  signals?: Record<string, unknown>[]
+  marketIntel?: Record<string, unknown>[]
+  demandSignals?: Record<string, unknown>[]
+  companies?: Record<string, unknown>[]
+  products?: Record<string, unknown>[]
+}
 
 // ─── Table Component ───
 function DataTable({ headers, rows, emptyMessage = 'No results found.' }: {
@@ -399,7 +405,7 @@ function SourceReliabilityPanel() {
 
 // ─── Main Page ───
 export default function Home() {
-  const [data, setData] = useState<PipelineData | null>(null)
+  const [data, setData] = useState<PipelineDataFull | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('opportunities')
@@ -420,7 +426,7 @@ export default function Home() {
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') {
         // Fetch timed out - show empty state instead of error
-        setData({ opportunities: [], briefing: {} as Briefing, stats: { companiesCollected: 0, productsCollected: 0, demandSignalsCollected: 0, marketIntelCollected: 0, opportunitiesDetected: 0, opportunitiesAnalyzed: 0, duration: '0.0s' } })
+        setData({ opportunities: [], briefing: {} as Briefing, stats: { companiesCollected: 0, productsCollected: 0, demandSignalsCollected: 0, marketIntelCollected: 0, opportunitiesDetected: 0, opportunitiesAnalyzed: 0, duration: '0.0s' } } as PipelineDataFull)
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load')
       }
@@ -553,7 +559,7 @@ export default function Home() {
                   { key: 'status', label: 'Status', render: (v: unknown) => <StatusBadge status={String(v)} /> },
                   { key: 'actions', label: 'Actions', render: () => <Button variant="ghost" size="sm" className="text-gray-400 h-8 w-8 p-0"><ExternalLink className="w-4 h-4" /></Button> },
                 ]}
-                rows={DATA_SOURCES}
+                rows={data?.dataSources || []}
                 emptyMessage="No data sources configured. Run the pipeline with collectors to populate."
               />
             </CardContent>
@@ -590,7 +596,7 @@ export default function Home() {
                   { key: 'ingestedAt', label: 'Ingested At' },
                   { key: 'status', label: 'Status', render: (v: unknown) => <StatusBadge status={String(v)} /> },
                 ]}
-                rows={RAW_DATA_ENTRIES}
+                rows={data?.rawData || []}
                 emptyMessage="No raw data ingested yet. Run the pipeline to collect market intelligence."
               />
             </CardContent>
@@ -617,7 +623,7 @@ export default function Home() {
                   { key: 'trustScore', label: 'Trust Score', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
                   { key: 'completedAt', label: 'Completed At' },
                 ]}
-                rows={CLEANED_ENTRIES}
+                rows={data?.cleanedData || []}
                 emptyMessage="No cleaned data available. Run the pipeline to process raw intelligence."
               />
             </CardContent>
@@ -649,7 +655,7 @@ export default function Home() {
                   { key: 'resolved', label: 'Resolved', render: (v: unknown) => v ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <XCircle className="w-4 h-4 text-gray-300" /> },
                   { key: 'reliability', label: 'Reliability', render: (v: unknown) => <ReliabilityBar score={Number(v)} /> },
                 ]}
-                rows={ENTITY_ENTRIES}
+                rows={data?.entities || []}
                 emptyMessage="No entities resolved yet. Run the pipeline to build the entity database."
               />
             </CardContent>
@@ -738,7 +744,7 @@ export default function Home() {
                   { key: 'direction', label: 'Direction', render: (v: unknown) => <Badge className={`text-xs ${String(v) === 'positive' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{String(v)}</Badge> },
                   { key: 'detectedAt', label: 'Detected At' },
                 ]}
-                rows={SIGNAL_ENTRIES}
+                rows={data?.signals || []}
                 emptyMessage="No market signals detected yet. Run the pipeline to detect signals."
               />
             </CardContent>

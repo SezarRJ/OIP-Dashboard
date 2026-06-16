@@ -1,0 +1,524 @@
+{
+  "dataSources": [
+    {
+      "name": "alibaba",
+      "type": "b2b_marketplace",
+      "country": "ME",
+      "reliability": 0,
+      "status": "paused",
+      "items": 0,
+      "lastRun": "2026-06-16T10:17:52.162226+00:00"
+    },
+    {
+      "name": "dgmarket",
+      "type": "tender_platform",
+      "country": "ME",
+      "reliability": 0,
+      "status": "paused",
+      "items": 0,
+      "lastRun": "2026-06-16T10:17:52.580160+00:00"
+    },
+    {
+      "name": "news_intelligence",
+      "type": "news_source",
+      "country": "ME",
+      "reliability": 0,
+      "status": "active",
+      "items": 14,
+      "lastRun": "2026-06-16T10:17:52.825161+00:00"
+    },
+    {
+      "name": "un_comtrade",
+      "type": "unknown",
+      "country": "N/A",
+      "reliability": 0,
+      "status": "error",
+      "items": 0,
+      "lastRun": "2026-06-16T10:20:17.769224+00:00"
+    }
+  ],
+  "rawData": [
+    {
+      "id": "MI-0001",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "SA",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746362+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0002",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "AE",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746516+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0003",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "IR",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746569+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0004",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "AE",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746684+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0005",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "SA",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746813+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0006",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "OM",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746844+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0007",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "OM",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746868+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0008",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "IR",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.746966+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0009",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "AE",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.747001+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0010",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "KW",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.747028+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0011",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "SA",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.747054+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0012",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "IR",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.747125+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0013",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "AE",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.747171+00:00",
+      "status": "processed"
+    },
+    {
+      "id": "MI-0014",
+      "source": "Trade Arabia",
+      "type": "news",
+      "country": "BH",
+      "records": 1,
+      "ingestedAt": "2026-06-16T10:18:01.747194+00:00",
+      "status": "processed"
+    }
+  ],
+  "cleanedData": [
+    {
+      "id": "CL-202606161020",
+      "originalRecords": 14,
+      "deduplicated": 14,
+      "normalized": 14,
+      "trustScore": 65,
+      "completedAt": "2026-06-16T10:20:17.769324+00:00"
+    }
+  ],
+  "entities": [],
+  "signals": [
+    {
+      "id": "S-0001",
+      "type": "news",
+      "product": "",
+      "country": "SA",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746362+00:00"
+    },
+    {
+      "id": "S-0002",
+      "type": "news",
+      "product": "",
+      "country": "AE",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746516+00:00"
+    },
+    {
+      "id": "S-0003",
+      "type": "news",
+      "product": "oil",
+      "country": "IR",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746569+00:00"
+    },
+    {
+      "id": "S-0004",
+      "type": "news",
+      "product": "",
+      "country": "AE",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746684+00:00"
+    },
+    {
+      "id": "S-0005",
+      "type": "news",
+      "product": "",
+      "country": "SA",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746813+00:00"
+    },
+    {
+      "id": "S-0006",
+      "type": "news",
+      "product": "",
+      "country": "OM",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746844+00:00"
+    },
+    {
+      "id": "S-0007",
+      "type": "news",
+      "product": "",
+      "country": "OM",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746868+00:00"
+    },
+    {
+      "id": "S-0008",
+      "type": "news",
+      "product": "",
+      "country": "IR",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.746966+00:00"
+    },
+    {
+      "id": "S-0009",
+      "type": "news",
+      "product": "",
+      "country": "AE",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.747001+00:00"
+    },
+    {
+      "id": "S-0010",
+      "type": "news",
+      "product": "",
+      "country": "KW",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.747028+00:00"
+    },
+    {
+      "id": "S-0011",
+      "type": "news",
+      "product": "",
+      "country": "SA",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.747054+00:00"
+    },
+    {
+      "id": "S-0012",
+      "type": "news",
+      "product": "",
+      "country": "IR",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.747125+00:00"
+    },
+    {
+      "id": "S-0013",
+      "type": "news",
+      "product": "",
+      "country": "AE",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.747171+00:00"
+    },
+    {
+      "id": "S-0014",
+      "type": "news",
+      "product": "",
+      "country": "BH",
+      "magnitude": 30,
+      "direction": "neutral",
+      "detectedAt": "2026-06-16T10:18:01.747194+00:00"
+    }
+  ],
+  "marketIntel": [
+    {
+      "intel_type": "news",
+      "title": "Riyadh's KAFD DMC secures $3.2bn finance facility",
+      "summary": "Riyadh's KAFD DMC secures $3.2bn finance facility",
+      "url": "/News/463712/Riyadh's-KAFD-DMC-secures-%243.2bn-finance-facility",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "SA"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746362+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Dubai RTA to build 31 pedestrian bridges in key locations",
+      "summary": "Dubai RTA to build 31 pedestrian bridges in key locations",
+      "url": "/News/463701/Dubai-RTA-to-build-31-pedestrian-bridges-in-key-locations-",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "AE"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746516+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Oil prices extend decline over US-Iran deal",
+      "summary": "Oil prices extend decline over US-Iran deal",
+      "url": "/News/463721/Oil-prices-extend-decline-over-US-Iran-deal",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "IR"
+      ],
+      "products_affected": [
+        "oil"
+      ],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746569+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Expro secures two-year UAE well testing contract",
+      "summary": "Expro secures two-year UAE well testing contract",
+      "url": "/News/463698/Expro-secures-two-year-UAE-well-testing-contract",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "AE"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746684+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Saudi Arabia, Ireland sign air transport cooperation agreement",
+      "summary": "Saudi Arabia, Ireland sign air transport cooperation agreement",
+      "url": "/News/463718/Saudi-Arabia%2c-Ireland-sign-air-transport-cooperation-agreement",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "SA"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746813+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Oman prepares integrated aviation plan for Khareef Dhofar 2026",
+      "summary": "Oman prepares integrated aviation plan for Khareef Dhofar 2026",
+      "url": "/News/463709/Oman-prepares-integrated-aviation-plan-for-Khareef-Dhofar-2026",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "OM"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746844+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Oman hotels record 696,911 guests, $250m revenue",
+      "summary": "Oman hotels record 696,911 guests, $250m revenue",
+      "url": "/News/463708/Oman-hotels-record-696%2c911-guests%2c-%24250m-revenue",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "OM"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746868+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "US, Iran announce deal; Strait of Hormuz to reopen after Friday signing",
+      "summary": "US, Iran announce deal; Strait of Hormuz to reopen after Friday signing",
+      "url": "/News/463688/US%2c-Iran-announce-deal%3b-Strait-of-Hormuz-to-reopen-after-Friday-signing",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "IR"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.746966+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "UAE to set up new data, artificial intelligence authority",
+      "summary": "UAE to set up new data, artificial intelligence authority",
+      "url": "/News/463682/UAE-to-set-up-new-data%2c-artificial-intelligence-authority",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "AE"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.747001+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Kuwait fund joins NVIDIA, KKR and Vistra to launch $10bn AI infrastructure firm",
+      "summary": "Kuwait fund joins NVIDIA, KKR and Vistra to launch $10bn AI infrastructure firm",
+      "url": "/News/463659/Kuwait-fund-joins-NVIDIA%2c-KKR-and-Vistra-to-launch-%2410bn-AI-infrastructure-firm",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "KW"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.747028+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Saudi Arabia awards LPG infrastructure development licences to top firms",
+      "summary": "Saudi Arabia awards LPG infrastructure development licences to top firms",
+      "url": "/News/463649/Saudi-Arabia-awards-LPG-infrastructure-development-licences-to-top-firms",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "SA"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.747054+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Iran war highlights need for Islamic derivatives, says Fitch",
+      "summary": "Iran war highlights need for Islamic derivatives, says Fitch",
+      "url": "/News/463577/Iran-war-highlights-need-for-Islamic-derivatives%2c-says-Fitch",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "IR"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.747125+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Four reasons why Abu Dhabi is driving UAE real estate in 2026",
+      "summary": "Four reasons why Abu Dhabi is driving UAE real estate in 2026",
+      "url": "/News/463316/Four-reasons-why-Abu-Dhabi-is-driving-UAE-real-estate-in-2026",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "AE"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.747171+00:00"
+    },
+    {
+      "intel_type": "news",
+      "title": "Bahrain's resilience and resolution",
+      "summary": "Bahrain's resilience and resolution",
+      "url": "/News/463201/Bahrain's-resilience-and-resolution",
+      "source_name": "Trade Arabia",
+      "countries_affected": [
+        "BH"
+      ],
+      "products_affected": [],
+      "sentiment": "neutral",
+      "impact_score": 30,
+      "confidence": 0.65,
+      "published_at": "2026-06-16T10:18:01.747194+00:00"
+    }
+  ],
+  "demandSignals": [],
+  "companies": [],
+  "products": []
+}

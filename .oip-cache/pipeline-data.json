@@ -1,1 +1,101 @@
-{"opportunities":[],"briefing":{},"stats":{"companiesCollected":0,"productsCollected":0,"demandSignalsCollected":0,"marketIntelCollected":0,"opportunitiesDetected":0,"opportunitiesAnalyzed":0,"duration":"0.0s","sourceReliability":{"sources":[],"overallComposite":0}}}
+{
+  "opportunities": [],
+  "briefing": {
+    "date": "2026-06-16",
+    "totalOpportunities": 0,
+    "newIn24h": 0,
+    "totalPotentialProfit": 0,
+    "executiveSummary": "OIP Daily Briefing \u2014 2026-06-16\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Active Opportunities: 0\nNew in Last 24h: 0\nTotal Potential Profit: $0\n\nTop Zero-Capital: None\nTop Under $10k: None\nTop Under $50k: None\nTop Under $100k: None\n",
+    "topRecommendation": "No actionable opportunities at this time.",
+    "byCapitalTier": {},
+    "byCategory": {},
+    "forwardLooking": {},
+    "marketCommentary": "No opportunities in the pipeline. Consider expanding data sources."
+  },
+  "stats": {
+    "companiesCollected": 0,
+    "productsCollected": 0,
+    "demandSignalsCollected": 0,
+    "marketIntelCollected": 14,
+    "opportunitiesDetected": 0,
+    "opportunitiesAnalyzed": 0,
+    "duration": "104.9s",
+    "sourceReliability": {
+      "sources": [
+        {
+          "source_name": "news_intelligence",
+          "reliability": 1.0,
+          "freshness": 1.0,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.8271,
+          "commercial_relevance": 0.0487,
+          "composite": 0.7064
+        },
+        {
+          "source_name": "dgmarket",
+          "reliability": 0.7,
+          "freshness": 1.0,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.0955,
+          "commercial_relevance": 0.5,
+          "composite": 0.5893
+        },
+        {
+          "source_name": "alibaba",
+          "reliability": 0.7,
+          "freshness": 1.0,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.0955,
+          "commercial_relevance": 0.5,
+          "composite": 0.5893
+        },
+        {
+          "source_name": "un_comtrade",
+          "reliability": 0.7,
+          "freshness": 1.0,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.0239,
+          "commercial_relevance": 0.5,
+          "composite": 0.5786
+        },
+        {
+          "source_name": "TR",
+          "reliability": 0.5,
+          "freshness": 0.5,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.5,
+          "commercial_relevance": 0.5,
+          "composite": 0.5
+        },
+        {
+          "source_name": "CN",
+          "reliability": 0.5,
+          "freshness": 0.5,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.5,
+          "commercial_relevance": 0.5,
+          "composite": 0.5
+        },
+        {
+          "source_name": "SA",
+          "reliability": 0.5,
+          "freshness": 0.5,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.5,
+          "commercial_relevance": 0.5,
+          "composite": 0.5
+        },
+        {
+          "source_name": "IQ",
+          "reliability": 0.5,
+          "freshness": 0.5,
+          "historical_accuracy": 0.5,
+          "update_frequency": 0.5,
+          "commercial_relevance": 0.5,
+          "composite": 0.5
+        }
+      ],
+      "overallComposite": 0.558
+    }
+  }
+}

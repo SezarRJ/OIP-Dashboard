@@ -1,1 +1,397 @@
-{"sources": [{"source_name": "news_intelligence", "reliability": 1.0, "freshness": 1.0, "historical_accuracy": 0.5, "update_frequency": 0.8, "commercial_relevance": 0.0344, "composite": 0.7002, "history": {"reliability": [{"timestamp": "2026-06-16T07:28:25.225598+00:00", "value": 1.0}], "freshness": [{"timestamp": "2026-06-16T07:28:25.225601+00:00", "value": 0.9999999761111114}], "accuracy": [{"timestamp": "2026-06-16T07:28:25.225602+00:00", "value": 0.5}], "update_frequency": [{"timestamp": "2026-06-16T07:28:25.225604+00:00", "value": 0.8}], "commercial_relevance": [{"timestamp": "2026-06-16T07:28:25.225606+00:00", "value": 0.034383841070347136}]}}, {"source_name": "un_comtrade", "reliability": 0.7, "freshness": 1.0, "historical_accuracy": 0.5, "update_frequency": 0.2, "commercial_relevance": 0.5, "composite": 0.605, "history": {"reliability": [{"timestamp": "2026-06-16T07:28:25.225789+00:00", "value": 0.7}], "freshness": [{"timestamp": "2026-06-16T07:28:25.225790+00:00", "value": 0.9999999998611111}], "accuracy": [{"timestamp": "2026-06-16T07:28:25.225792+00:00", "value": 0.5}], "update_frequency": [{"timestamp": "2026-06-16T07:28:25.225793+00:00", "value": 0.2}], "commercial_relevance": [{"timestamp": "2026-06-16T07:28:25.225795+00:00", "value": 0.5}]}}, {"source_name": "dgmarket", "reliability": 0.7, "freshness": 1.0, "historical_accuracy": 0.5, "update_frequency": 0.2, "commercial_relevance": 0.5, "composite": 0.605, "history": {"reliability": [{"timestamp": "2026-06-16T07:28:25.225381+00:00", "value": 0.7}], "freshness": [{"timestamp": "2026-06-16T07:28:25.225383+00:00", "value": 0.9999999989814815}], "accuracy": [{"timestamp": "2026-06-16T07:28:25.225384+00:00", "value": 0.5}], "update_frequency": [{"timestamp": "2026-06-16T07:28:25.225386+00:00", "value": 0.2}], "commercial_relevance": [{"timestamp": "2026-06-16T07:28:25.225388+00:00", "value": 0.5}]}}, {"source_name": "alibaba", "reliability": 0.7, "freshness": 1.0, "historical_accuracy": 0.5, "update_frequency": 0.2, "commercial_relevance": 0.5, "composite": 0.605, "history": {"reliability": [{"timestamp": "2026-06-16T07:28:25.224977+00:00", "value": 0.7}], "freshness": [{"timestamp": "2026-06-16T07:28:25.224981+00:00", "value": 0.9999999977777778}], "accuracy": [{"timestamp": "2026-06-16T07:28:25.224982+00:00", "value": 0.5}], "update_frequency": [{"timestamp": "2026-06-16T07:28:25.224984+00:00", "value": 0.2}], "commercial_relevance": [{"timestamp": "2026-06-16T07:28:25.224985+00:00", "value": 0.5}]}}, {"source_name": "TR", "reliability": 0.5, "freshness": 0.5, "historical_accuracy": 0.5, "update_frequency": 0.5, "commercial_relevance": 0.5, "composite": 0.5, "history": {"reliability": [], "freshness": [], "accuracy": [], "update_frequency": [], "commercial_relevance": []}}, {"source_name": "CN", "reliability": 0.5, "freshness": 0.5, "historical_accuracy": 0.5, "update_frequency": 0.5, "commercial_relevance": 0.5, "composite": 0.5, "history": {"reliability": [], "freshness": [], "accuracy": [], "update_frequency": [], "commercial_relevance": []}}, {"source_name": "SA", "reliability": 0.5, "freshness": 0.5, "historical_accuracy": 0.5, "update_frequency": 0.5, "commercial_relevance": 0.5, "composite": 0.5, "history": {"reliability": [], "freshness": [], "accuracy": [], "update_frequency": [], "commercial_relevance": []}}, {"source_name": "IQ", "reliability": 0.5, "freshness": 0.5, "historical_accuracy": 0.5, "update_frequency": 0.5, "commercial_relevance": 0.5, "composite": 0.5, "history": {"reliability": [], "freshness": [], "accuracy": [], "update_frequency": [], "commercial_relevance": []}}], "overall_composite": 0.5644, "total_sources": 8, "high_reliability": 1, "medium_reliability": 7, "low_reliability": 0}
+{
+  "sources": [
+    {
+      "source_name": "news_intelligence",
+      "reliability": 1.0,
+      "freshness": 1.0,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.8271,
+      "commercial_relevance": 0.0487,
+      "composite": 0.7064,
+      "history": {
+        "reliability": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225598+00:00",
+            "value": 1.0
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078142+00:00",
+            "value": 1.0
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768285+00:00",
+            "value": 1.0
+          }
+        ],
+        "freshness": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225601+00:00",
+            "value": 0.9999999761111114
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078144+00:00",
+            "value": 0.9999999727777782
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768288+00:00",
+            "value": 0.9999999794444446
+          }
+        ],
+        "accuracy": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225602+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078146+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768289+00:00",
+            "value": 0.5
+          }
+        ],
+        "update_frequency": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225604+00:00",
+            "value": 0.8
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078148+00:00",
+            "value": 0.6
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768291+00:00",
+            "value": 0.8270809626111111
+          }
+        ],
+        "commercial_relevance": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225606+00:00",
+            "value": 0.034383841070347136
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078150+00:00",
+            "value": 0.04341474094026657
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768292+00:00",
+            "value": 0.04869747871193701
+          }
+        ]
+      }
+    },
+    {
+      "source_name": "dgmarket",
+      "reliability": 0.7,
+      "freshness": 1.0,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.0955,
+      "commercial_relevance": 0.5,
+      "composite": 0.5893,
+      "history": {
+        "reliability": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225381+00:00",
+            "value": 0.7
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077876+00:00",
+            "value": 0.7
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767981+00:00",
+            "value": 0.7
+          }
+        ],
+        "freshness": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225383+00:00",
+            "value": 0.9999999989814815
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077878+00:00",
+            "value": 0.9999999989814815
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767983+00:00",
+            "value": 0.9999999988888889
+          }
+        ],
+        "accuracy": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225384+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077879+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767985+00:00",
+            "value": 0.5
+          }
+        ],
+        "update_frequency": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225386+00:00",
+            "value": 0.2
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077881+00:00",
+            "value": 0.18201578692592593
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767986+00:00",
+            "value": 0.09548650542592596
+          }
+        ],
+        "commercial_relevance": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225388+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077882+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767988+00:00",
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "source_name": "alibaba",
+      "reliability": 0.7,
+      "freshness": 1.0,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.0955,
+      "commercial_relevance": 0.5,
+      "composite": 0.5893,
+      "history": {
+        "reliability": [
+          {
+            "timestamp": "2026-06-16T07:28:25.224977+00:00",
+            "value": 0.7
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077475+00:00",
+            "value": 0.7
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767406+00:00",
+            "value": 0.7
+          }
+        ],
+        "freshness": [
+          {
+            "timestamp": "2026-06-16T07:28:25.224981+00:00",
+            "value": 0.9999999977777778
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077478+00:00",
+            "value": 0.999999997962963
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767409+00:00",
+            "value": 0.9999999980555555
+          }
+        ],
+        "accuracy": [
+          {
+            "timestamp": "2026-06-16T07:28:25.224982+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077480+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767411+00:00",
+            "value": 0.5
+          }
+        ],
+        "update_frequency": [
+          {
+            "timestamp": "2026-06-16T07:28:25.224984+00:00",
+            "value": 0.2
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077481+00:00",
+            "value": 0.1820157870925926
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767412+00:00",
+            "value": 0.09548650401851853
+          }
+        ],
+        "commercial_relevance": [
+          {
+            "timestamp": "2026-06-16T07:28:25.224985+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.077483+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.767414+00:00",
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "source_name": "un_comtrade",
+      "reliability": 0.7,
+      "freshness": 1.0,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.0239,
+      "commercial_relevance": 0.5,
+      "composite": 0.5786,
+      "history": {
+        "reliability": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225789+00:00",
+            "value": 0.7
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078433+00:00",
+            "value": 0.7
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768511+00:00",
+            "value": 0.7
+          }
+        ],
+        "freshness": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225790+00:00",
+            "value": 0.9999999998611111
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078435+00:00",
+            "value": 0.9999999997916666
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768513+00:00",
+            "value": 0.9999999998611111
+          }
+        ],
+        "accuracy": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225792+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078437+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768515+00:00",
+            "value": 0.5
+          }
+        ],
+        "update_frequency": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225793+00:00",
+            "value": 0.2
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078439+00:00",
+            "value": 0.04550394737499999
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768516+00:00",
+            "value": 0.023871626666666625
+          }
+        ],
+        "commercial_relevance": [
+          {
+            "timestamp": "2026-06-16T07:28:25.225795+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:12:14.078441+00:00",
+            "value": 0.5
+          },
+          {
+            "timestamp": "2026-06-16T10:20:17.768517+00:00",
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "source_name": "TR",
+      "reliability": 0.5,
+      "freshness": 0.5,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.5,
+      "commercial_relevance": 0.5,
+      "composite": 0.5,
+      "history": {
+        "reliability": [],
+        "freshness": [],
+        "accuracy": [],
+        "update_frequency": [],
+        "commercial_relevance": []
+      }
+    },
+    {
+      "source_name": "CN",
+      "reliability": 0.5,
+      "freshness": 0.5,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.5,
+      "commercial_relevance": 0.5,
+      "composite": 0.5,
+      "history": {
+        "reliability": [],
+        "freshness": [],
+        "accuracy": [],
+        "update_frequency": [],
+        "commercial_relevance": []
+      }
+    },
+    {
+      "source_name": "SA",
+      "reliability": 0.5,
+      "freshness": 0.5,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.5,
+      "commercial_relevance": 0.5,
+      "composite": 0.5,
+      "history": {
+        "reliability": [],
+        "freshness": [],
+        "accuracy": [],
+        "update_frequency": [],
+        "commercial_relevance": []
+      }
+    },
+    {
+      "source_name": "IQ",
+      "reliability": 0.5,
+      "freshness": 0.5,
+      "historical_accuracy": 0.5,
+      "update_frequency": 0.5,
+      "commercial_relevance": 0.5,
+      "composite": 0.5,
+      "history": {
+        "reliability": [],
+        "freshness": [],
+        "accuracy": [],
+        "update_frequency": [],
+        "commercial_relevance": []
+      }
+    }
+  ],
+  "overall_composite": 0.558,
+  "total_sources": 8,
+  "high_reliability": 1,
+  "medium_reliability": 7,
+  "low_reliability": 0
+}
