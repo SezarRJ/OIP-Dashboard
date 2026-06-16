@@ -212,6 +212,235 @@ function ReliabilityBar({ score }: { score: number }) {
   )
 }
 
+// ─── Source Reliability Panel ───
+interface ReliabilitySource {
+  source_name: string
+  reliability: number
+  freshness: number
+  historical_accuracy: number
+  update_frequency: number
+  commercial_relevance: number
+  composite: number
+  history?: Record<string, { timestamp: string; value: number }[]>
+}
+
+function ScoreGauge({ value, label, size = 'md' }: { value: number; label: string; size?: 'sm' | 'md' }) {
+  const pct = Math.round(value * 100)
+  const color = pct >= 70 ? 'text-emerald-600' : pct >= 40 ? 'text-amber-600' : 'text-red-600'
+  const ringColor = pct >= 70 ? 'stroke-emerald-500' : pct >= 40 ? 'stroke-amber-500' : 'stroke-red-500'
+  const radius = size === 'sm' ? 28 : 36
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference - (pct / 100) * circumference
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <svg width={radius * 2 + 12} height={radius * 2 + 12} className="transform -rotate-90">
+        <circle cx={(radius * 2 + 12) / 2} cy={(radius * 2 + 12) / 2} r={radius} fill="none" stroke="#f3f4f6" strokeWidth={4} />
+        <circle cx={(radius * 2 + 12) / 2} cy={(radius * 2 + 12) / 2} r={radius} fill="none" className={ringColor} strokeWidth={4}
+          strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" />
+      </svg>
+      <div className="absolute flex flex-col items-center justify-center" style={{ width: radius * 2 + 12, height: radius * 2 + 12 }}>
+        <span className={`font-bold ${color} ${size === 'sm' ? 'text-sm' : 'text-lg'}`}>{pct}</span>
+      </div>
+      <span className="text-xs text-gray-500 text-center leading-tight mt-0.5">{label}</span>
+    </div>
+  )
+}
+
+function SourceReliabilityPanel() {
+  const [reliability, setReliability] = useState<{ sources: ReliabilitySource[]; overall_composite: number; total_sources: number; high_reliability: number; medium_reliability: number; low_reliability: number } | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const fetchReliability = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/oip/reliability')
+      const data = await res.json()
+      setReliability(data)
+    } catch (err) {
+      console.error('Failed to fetch reliability:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { fetchReliability() }, [fetchReliability])
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="py-16 flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
+            <ShieldAlert className="w-5 h-5 text-amber-600 animate-pulse" />
+          </div>
+          <p className="text-sm text-gray-500">Loading Source Reliability Engine...</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!reliability || !reliability.sources || reliability.sources.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-amber-600" /> Source Reliability Engine</CardTitle>
+          <CardDescription>No reliability data yet. Run the pipeline to generate scores.</CardDescription>
+        </CardHeader>
+        <CardContent className="py-8 text-center">
+          <p className="text-sm text-gray-400 mb-4">Source reliability scores are generated automatically after each collection cycle.</p>
+          <Button onClick={fetchReliability} variant="outline" size="sm"><RefreshCw className="w-4 h-4 mr-1.5" /> Refresh</Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const radarData = reliability.sources.map(s => ({
+    name: s.source_name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+    reliability: Math.round(s.reliability * 100),
+    freshness: Math.round(s.freshness * 100),
+    accuracy: Math.round(s.historical_accuracy * 100),
+    frequency: Math.round(s.update_frequency * 100),
+    commercial: Math.round(s.commercial_relevance * 100),
+  }))
+
+  return (
+    <div className="space-y-6">
+      {/* Overview Cards */}
+      <div className="grid grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center"><ShieldAlert className="w-5 h-5 text-emerald-600" /></div>
+              <div>
+                <p className="text-2xl font-bold text-gray-900">{Math.round(reliability.overall_composite * 100)}</p>
+                <p className="text-xs text-gray-500">Overall Composite</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center"><CheckCircle2 className="w-5 h-5 text-emerald-500" /></div>
+              <div>
+                <p className="text-2xl font-bold text-emerald-600">{reliability.high_reliability}</p>
+                <p className="text-xs text-gray-500">High Reliability</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center"><AlertTriangle className="w-5 h-5 text-amber-500" /></div>
+              <div>
+                <p className="text-2xl font-bold text-amber-600">{reliability.medium_reliability}</p>
+                <p className="text-xs text-gray-500">Medium Reliability</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center"><XCircle className="w-5 h-5 text-red-500" /></div>
+              <div>
+                <p className="text-2xl font-bold text-red-600">{reliability.low_reliability}</p>
+                <p className="text-xs text-gray-500">Low Reliability</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Source Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {reliability.sources.map((source) => (
+          <Card key={source.source_name} className="overflow-hidden">
+            <div className={`h-1 ${source.composite >= 0.7 ? 'bg-emerald-500' : source.composite >= 0.4 ? 'bg-amber-500' : 'bg-red-500'}`} />
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">{source.source_name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</CardTitle>
+                <Badge className={`${source.composite >= 0.7 ? 'bg-emerald-50 text-emerald-700' : source.composite >= 0.4 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`}>
+                  {Math.round(source.composite * 100)}%
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-5 gap-2">
+                <div className="flex flex-col items-center">
+                  <div className={`text-lg font-bold ${source.reliability >= 0.7 ? 'text-emerald-600' : source.reliability >= 0.4 ? 'text-amber-600' : 'text-red-600'}`}>
+                    {Math.round(source.reliability * 100)}
+                  </div>
+                  <div className="text-[10px] text-gray-500 text-center leading-tight">Reliability</div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className={`text-lg font-bold ${source.freshness >= 0.7 ? 'text-emerald-600' : source.freshness >= 0.4 ? 'text-amber-600' : 'text-red-600'}`}>
+                    {Math.round(source.freshness * 100)}
+                  </div>
+                  <div className="text-[10px] text-gray-500 text-center leading-tight">Freshness</div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className={`text-lg font-bold ${source.historical_accuracy >= 0.7 ? 'text-emerald-600' : source.historical_accuracy >= 0.4 ? 'text-amber-600' : 'text-red-600'}`}>
+                    {Math.round(source.historical_accuracy * 100)}
+                  </div>
+                  <div className="text-[10px] text-gray-500 text-center leading-tight">Accuracy</div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className={`text-lg font-bold ${source.update_frequency >= 0.7 ? 'text-emerald-600' : source.update_frequency >= 0.4 ? 'text-amber-600' : 'text-red-600'}`}>
+                    {Math.round(source.update_frequency * 100)}
+                  </div>
+                  <div className="text-[10px] text-gray-500 text-center leading-tight">Update Freq</div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className={`text-lg font-bold ${source.commercial_relevance >= 0.7 ? 'text-emerald-600' : source.commercial_relevance >= 0.4 ? 'text-amber-600' : 'text-red-600'}`}>
+                    {Math.round(source.commercial_relevance * 100)}
+                  </div>
+                  <div className="text-[10px] text-gray-500 text-center leading-tight">Commercial</div>
+                </div>
+              </div>
+              {/* Composite bar */}
+              <div className="mt-3 flex items-center gap-2">
+                <span className="text-xs text-gray-500 w-20">Composite</span>
+                <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div className={`h-full rounded-full transition-all ${source.composite >= 0.7 ? 'bg-emerald-500' : source.composite >= 0.4 ? 'bg-amber-500' : 'bg-red-500'}`}
+                    style={{ width: `${Math.round(source.composite * 100)}%` }} />
+                </div>
+                <span className="text-xs text-gray-600 font-medium w-8 text-right">{Math.round(source.composite * 100)}%</span>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Comparison Chart */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Source Reliability Comparison</CardTitle>
+          <CardDescription>Five-dimensional reliability scores across all sources (0-100)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={radarData} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} />
+                <YAxis dataKey="name" type="category" width={120} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Bar dataKey="reliability" fill="#10b981" name="Reliability" barSize={8} />
+                <Bar dataKey="freshness" fill="#06b6d4" name="Freshness" barSize={8} />
+                <Bar dataKey="accuracy" fill="#8b5cf6" name="Accuracy" barSize={8} />
+                <Bar dataKey="frequency" fill="#f59e0b" name="Update Freq" barSize={8} />
+                <Bar dataKey="commercial" fill="#ef4444" name="Commercial" barSize={8} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 // ─── Main Page ───
 export default function Home() {
   const [data, setData] = useState<PipelineData | null>(null)
@@ -285,6 +514,7 @@ export default function Home() {
 
   const navItems = [
     { id: 'sources', label: 'Sources', icon: Database },
+    { id: 'reliability', label: 'Reliability', icon: ShieldAlert },
     { id: 'raw', label: 'Raw Data', icon: Layers },
     { id: 'cleaned', label: 'Cleaned', icon: ScanSearch },
     { id: 'entities', label: 'Entities', icon: Database },
@@ -363,6 +593,11 @@ export default function Home() {
               />
             </CardContent>
           </Card>
+        )}
+
+        {/* ─── Source Reliability Tab ─── */}
+        {activeTab === 'reliability' && (
+          <SourceReliabilityPanel />
         )}
 
         {/* ─── Raw Data Tab ─── */}

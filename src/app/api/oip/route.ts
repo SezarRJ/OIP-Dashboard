@@ -94,6 +94,10 @@ async def main():
         "opportunitiesDetected": result.opportunities_detected,
         "opportunitiesAnalyzed": result.opportunities_analyzed,
         "duration": "0.0s",
+        "sourceReliability": {
+            "sources": result.source_reliability.get("sources", []) if isinstance(result.source_reliability, dict) else [],
+            "overallComposite": result.avg_source_composite,
+        },
     }
 
     print(json.dumps({"opportunities": opportunities, "briefing": briefing_data, "stats": stats}))

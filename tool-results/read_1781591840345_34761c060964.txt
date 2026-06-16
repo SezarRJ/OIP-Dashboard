@@ -1,0 +1,736 @@
+     1→"""
+     2→OIP - Pipeline Orchestrator
+     3→Coordinates the entire opportunity intelligence pipeline:
+     4→Collect → Extract → Detect → Analyze → Score → Brief
+     5→"""
+     6→from dataclasses import dataclass, field
+     7→from typing import Dict, Any, Optional, List, Tuple
+     8→from datetime import datetime, timedelta
+     9→import asyncio
+    10→import json
+    11→
+    12→from engines.opportunity_detection.detector import (
+    13→    OpportunityDetectionEngine, DetectedOpportunity, OpportunityType
+    14→)
+    15→from engines.profitability.calculator import ProfitabilityEngine, ProfitabilityResult
+    16→from engines.risk.analyzer import RiskEngine, RiskAssessment
+    17→from engines.scoring.scorer import ScoringEngine, OpportunityScore
+    18→from ai.decision_engine import DecisionEngine, DailyBriefing, RecommendationType
+    19→
+    20→
+    21→@dataclass
+    22→class PipelineResult:
+    23→    """Complete result of one pipeline run."""
+    24→    started_at: datetime = field(default_factory=datetime.utcnow)
+    25→    completed_at: Optional[datetime] = None
+    26→
+    27→    # Collection phase
+    28→    companies_collected: int = 0
+    29→    products_collected: int = 0
+    30→    demand_signals_collected: int = 0
+    31→    market_intel_collected: int = 0
+    32→
+    33→    # Detection phase
+    34→    opportunities_detected: int = 0
+    35→    new_opportunities: int = 0
+    36→    detection_errors: List[str] = field(default_factory=list)
+    37→
+    38→    # Analysis phase
+    39→    opportunities_analyzed: int = 0
+    40→    analysis_errors: List[str] = field(default_factory=list)
+    41→
+    42→    # Scored opportunities
+    43→    scored_opportunities: List[Tuple[DetectedOpportunity, ProfitabilityResult, RiskAssessment, OpportunityScore]] = field(default_factory=list)
+    44→
+    45→    # Briefing
+    46→    briefing: Optional[DailyBriefing] = None
+    47→
+    48→    # Errors
+    49→    errors: List[str] = field(default_factory=list)
+    50→
+    51→    @property
+    52→    def duration_seconds(self) -> float:
+    53→        if self.completed_at:
+    54→            return (self.completed_at - self.started_at).total_seconds()
+    55→        return 0
+    56→
+    57→    def summary(self) -> str:
+    58→        """One-line summary of the pipeline run."""
+    59→        return (
+    60→            f"Pipeline completed in {self.duration_seconds:.1f}s | "
+    61→            f"Collected: {self.companies_collected}C/{self.products_collected}P/"
+    62→            f"{self.demand_signals_collected}D/{self.market_intel_collected}I | "
+    63→            f"Detected: {self.opportunities_detected} opportunities | "
+    64→            f"New: {self.new_opportunities} | "
+    65→            f"Scored: {self.opportunities_analyzed}"
+    66→        )
+    67→
+    68→
+    69→class OpportunityIntelligencePipeline:
+    70→    """
+    71→    The complete OIP pipeline.
+    72→
+    73→    Runs continuously or on-demand, orchestrating:
+    74→    1. Data Collection
+    75→    2. Data Extraction
+    76→    3. Opportunity Detection
+    77→    4. Profitability Analysis
+    78→    5. Risk Assessment
+    79→    6. Scoring & Ranking
+    80→    7. Briefing Generation
+    81→    """
+    82→
+    83→    def __init__(self, config: Dict[str, Any] = None):
+    84→        self.config = config or {}
+    85→
+    86→        # Initialize engines
+    87→        self.detection_engine = OpportunityDetectionEngine(config)
+    88→        self.profitability_engine = ProfitabilityEngine(config)
+    89→        self.risk_engine = RiskEngine(config)
+    90→        self.scoring_engine = ScoringEngine(config)
+    91→        self.decision_engine = DecisionEngine(config)
+    92→
+    93→        # State
+    94→        self.previous_opportunity_ids: set = set()
+    95→        self.collectors: List[Any] = []
+    96→        self.running = False
+    97→
+    98→    def register_collector(self, collector):
+    99→        """Register a data collector."""
+   100→        self.collectors.append(collector)
+   101→
+   102→    async def run_collection_phase(self) -> Tuple[List, List, List, List]:
+   103→        """
+   104→        Phase 1: Collect data from all registered sources.
+   105→        Returns: companies, products, demand_signals, market_intel
+   106→        """
+   107→        all_companies = []
+   108→        all_products = []
+   109→        all_demand = []
+   110→        all_intel = []
+   111→
+   112→        # Run collectors concurrently
+   113→        tasks = []
+   114→        for collector in self.collectors:
+   115→            if hasattr(collector, 'can_collect') and not collector.can_collect():
+   116→                continue
+   117→            tasks.append(collector.collect())
+   118→
+   119→        results = await asyncio.gather(*tasks, return_exceptions=True)
+   120→
+   121→        for result in results:
+   122→            if isinstance(result, Exception):
+   123→                import logging; logger = logging.getLogger("OIP")
+   124→                logger.error(f"Collector failed: {result}")
+   125→                continue
+   126→
+   127→            all_companies.extend(result.companies)
+   128→            all_products.extend(result.products)
+   129→            all_demand.extend(result.demand_signals)
+   130→            all_intel.extend(result.market_intel)
+   131→
+   132→        return all_companies, all_products, all_demand, all_intel
+   133→
+   134→    def run_detection_phase(
+   135→        self,
+   136→        companies: List[Dict],
+   137→        products: List[Dict],
+   138→        demand_signals: List[Dict],
+   139→        market_intel: List[Dict],
+   140→    ) -> List[DetectedOpportunity]:
+   141→        """
+   142→        Phase 2: Detect opportunities from collected data.
+   143→        """
+   144→        opportunities = self.detection_engine.run_all_detectors(
+   145→            companies, products, demand_signals, market_intel
+   146→        )
+   147→        return opportunities
+   148→
+   149→    def run_analysis_phase(
+   150→        self,
+   151→        opportunities: List[DetectedOpportunity],
+   152→    ) -> List[Tuple[DetectedOpportunity, ProfitabilityResult, RiskAssessment]]:
+   153→        """
+   154→        Phase 3-4: Analyze profitability and risk for each opportunity.
+   155→        """
+   156→        analyzed = []
+   157→
+   158→        for opp in opportunities:
+   159→            try:
+   160→                is_brokerage = opp.opportunity_type == OpportunityType.BROKERAGE
+   161→                purchase_cost = opp.capital_required_estimate * 0.7
+   162→                # Brokerages: capital is $0, profit is commission only
+   163→                if is_brokerage:
+   164→                    purchase_cost = 0
+   165→
+   166→                profitability = self.profitability_engine.calculate(
+   167→                    purchase_cost_usd=purchase_cost,
+   168→                    source_country=opp.source_country,
+   169→                    target_country=opp.target_country,
+   170→                    commission_based=is_brokerage,
+   171→                    deal_size_usd=(opp.buyers_found[0].get('estimated_budget_usd', opp.capital_required_estimate) if opp.buyers_found else opp.capital_required_estimate) if is_brokerage else None,
+   172→                )
+   173→
+   174→                # ── Risk Assessment ──
+   175→                supplier_data = opp.suppliers_found[0] if opp.suppliers_found else None
+   176→                buyer_data = opp.buyers_found[0] if opp.buyers_found else None
+   177→
+   178→                risk_assessment = self.risk_engine.assess(
+   179→                    source_country=opp.source_country,
+   180→                    target_country=opp.target_country,
+   181→                    supplier_data=supplier_data,
+   182→                    buyer_data=buyer_data,
+   183→                    opportunity_type=opp.opportunity_type.value,
+   184→                )
+   185→
+   186→                analyzed.append((opp, profitability, risk_assessment))
+   187→
+   188→            except Exception as e:
+   189→                import logging; logger = logging.getLogger("OIP")
+   190→                logger.error(f"Analysis failed for {opp.title}: {e}")
+   191→
+   192→        return analyzed
+   193→
+   194→    def run_scoring_phase(
+   195→        self,
+   196→        analyzed: List[Tuple[DetectedOpportunity, ProfitabilityResult, RiskAssessment]],
+   197→    ) -> List[Tuple[DetectedOpportunity, ProfitabilityResult, RiskAssessment, OpportunityScore]]:
+   198→        """
+   199→        Phase 5: Score and rank all opportunities.
+   200→        """
+   201→        scored = []
+   202→
+   203→        for opp, profitability, risk_assessment in analyzed:
+   204→            try:
+   205→                score = self.scoring_engine.score(
+   206→                    expected_net_profit=profitability.expected_net_profit_usd,
+   207→                    expected_roi_pct=profitability.expected_roi_pct,
+   208→                    probability_of_success=opp.confidence,
+   209→                    capital_required=profitability.cost_breakdown.total_cost_usd,
+   210→                    risk_score=risk_assessment.composite_risk_score,
+   211→                    cash_conversion_days=profitability.cash_conversion_cycle_days,
+   212→                    is_repeatable=opp.is_repeatable,
+   213→                    opportunity_type=opp.opportunity_type.value,
+   214→                )
+   215→
+   216→                # Update opportunity with financial data
+   217→                opp.capital_required_estimate = profitability.cost_breakdown.total_cost_usd
+   218→
+   219→                scored.append((opp, profitability, risk_assessment, score))
+   220→
+   221→            except Exception as e:
+   222→                import logging; logger = logging.getLogger("OIP")
+   223→                logger.error(f"Scoring failed for {opp.title}: {e}")
+   224→
+   225→        return scored
+   226→
+   227→    def run_briefing_phase(
+   228→        self,
+   229→        scored: List[Tuple[DetectedOpportunity, ProfitabilityResult, RiskAssessment, OpportunityScore]],
+   230→    ) -> DailyBriefing:
+   231→        """
+   232→        Phase 6: Generate the daily briefing.
+   233→        """
+   234→        # Build score map
+   235→        score_map = {}
+   236→        opportunity_list = []
+   237→
+   238→        for opp, profitability, risk_assessment, score in scored:
+   239→            opp_id = getattr(opp, 'title', str(opp))
+   240→            score_map[opp_id] = score
+   241→
+   242→            # Attach financial data to opportunity for briefing
+   243→            opp.expected_net_profit = profitability.expected_net_profit_usd
+   244→            opp.expected_roi_pct = profitability.expected_roi_pct
+   245→            opp.risk_score = risk_assessment.composite_risk_score
+   246→            opp.capital_required_usd = profitability.cost_breakdown.total_cost_usd
+   247→
+   248→            opportunity_list.append(opp)
+   249→
+   250→        # Count new opportunities
+   251→        current_ids = set()
+   252→        for opp in opportunity_list:
+   253→            opp_id = getattr(opp, 'title', str(opp))
+   254→            current_ids.add(opp_id)
+   255→
+   256→        new_count = len(current_ids - self.previous_opportunity_ids)
+   257→        self.previous_opportunity_ids = current_ids
+   258→
+   259→        # Generate briefing
+   260→        briefing = self.decision_engine.generate_briefing(
+   261→            opportunities=opportunity_list,
+   262→            scores=score_map,
+   263→        )
+   264→
+   265→        briefing.new_opportunities_24h = new_count
+   266→
+   267→        return briefing
+   268→
+   269→    async def run_full_pipeline(self) -> PipelineResult:
+   270→        """
+   271→        Run the complete OIP pipeline end-to-end.
+   272→        """
+   273→        result = PipelineResult()
+   274→        self.running = True
+   275→
+   276→        try:
+   277→            # ── Phase 1: Collection ──
+   278→            import logging; logger = logging.getLogger("OIP")
+   279→            logger.info("Phase 1: Data Collection starting...")
+   280→            phase1_start = datetime.utcnow()
+   281→
+   282→            if self.collectors:
+   283→                companies, products, demand, intel = await self.run_collection_phase()
+   284→            else:
+   285→                # Demo mode — generate synthetic data for testing
+   286→                companies, products, demand, intel = self._generate_demo_data()
+   287→
+   288→            result.companies_collected = len(companies)
+   289→            result.products_collected = len(products)
+   290→            result.demand_signals_collected = len(demand)
+   291→            result.market_intel_collected = len(intel)
+   292→
+   293→            logger.info(
+   294→                f"Phase 1 complete in {(datetime.utcnow() - phase1_start).total_seconds():.1f}s. "
+   295→                f"Collected: {result.companies_collected}C/{result.products_collected}P/"
+   296→                f"{result.demand_signals_collected}D/{result.market_intel_collected}I"
+   297→            )
+   298→
+   299→            # ── Phase 2: Detection ──
+   300→            logger.info("Phase 2: Opportunity Detection starting...")
+   301→            phase2_start = datetime.utcnow()
+   302→
+   303→            opportunities = self.run_detection_phase(companies, products, demand, intel)
+   304→
+   305→            result.opportunities_detected = len(opportunities)
+   306→            logger.info(
+   307→                f"Phase 2 complete in {(datetime.utcnow() - phase2_start).total_seconds():.1f}s. "
+   308→                f"Detected: {result.opportunities_detected} opportunities"
+   309→            )
+   310→
+   311→            # ── Phase 3-4: Analysis ──
+   312→            logger.info("Phase 3-4: Profitability & Risk Analysis starting...")
+   313→            phase3_start = datetime.utcnow()
+   314→
+   315→            analyzed = self.run_analysis_phase(opportunities)
+   316→
+   317→            result.opportunities_analyzed = len(analyzed)
+   318→            logger.info(
+   319→                f"Phase 3-4 complete in {(datetime.utcnow() - phase3_start).total_seconds():.1f}s. "
+   320→                f"Analyzed: {len(analyzed)} opportunities"
+   321→            )
+   322→
+   323→            # ── Phase 5: Scoring ──
+   324→            logger.info("Phase 5: Scoring & Ranking starting...")
+   325→            phase5_start = datetime.utcnow()
+   326→
+   327→            scored = self.run_scoring_phase(analyzed)
+   328→            result.scored_opportunities = scored
+   329→
+   330→            logger.info(
+   331→                f"Phase 5 complete in {(datetime.utcnow() - phase5_start).total_seconds():.1f}s. "
+   332→                f"Scored: {len(scored)} opportunities"
+   333→            )
+   334→
+   335→            # ── Phase 6: Briefing ──
+   336→            logger.info("Phase 6: Briefing Generation starting...")
+   337→            phase6_start = datetime.utcnow()
+   338→
+   339→            briefing = self.run_briefing_phase(scored)
+   340→            result.briefing = briefing
+   341→
+   342→            logger.info(
+   343→                f"Phase 6 complete in {(datetime.utcnow() - phase6_start).total_seconds():.1f}s."
+   344→            )
+   345→
+   346→            result.completed_at = datetime.utcnow()
+   347→
+   348→        except Exception as e:
+   349→            import logging; logger = logging.getLogger("OIP")
+   350→            logger.error(f"Pipeline failed: {e}")
+   351→            result.errors.append(str(e))
+   352→            result.completed_at = datetime.utcnow()
+   353→
+   354→        finally:
+   355→            self.running = False
+   356→
+   357→        return result
+   358→
+   359→    def answer_capital_question(
+   360→        self, available_capital: float
+   361→    ) -> Dict[str, Any]:
+   362→        """
+   363→        Answer: "Where should I deploy $X today?"
+   364→        Requires pipeline to have been run first.
+   365→        """
+   366→        if not hasattr(self, '_last_opportunities') or not self._last_opportunities:
+   367→            return {"error": "No pipeline data available. Run pipeline first."}
+   368→
+   369→        return self.decision_engine.answer_capital_question(
+   370→            available_capital=available_capital,
+   371→            opportunities=self._last_opportunities,
+   372→            scores=self._last_scores or {},
+   373→        )
+   374→
+   375→    def _generate_demo_data(self) -> Tuple[List, List, List, List]:
+   376→        """
+   377→        Generate synthetic demo data for testing the pipeline.
+   378→        This allows the system to demonstrate capability without live collectors.
+   379→        """
+   380→        companies = [
+   381→            {
+   382→                "name": "Ankara Steel Industries",
+   383→                "country_code": "TR",
+   384→                "city": "Ankara",
+   385→                "company_type": "manufacturer",
+   386→                "verified": True,
+   387→                "reliability_score": 8.5,
+   388→                "years_in_business": 15,
+   389→                "certifications": ["ISO 9001", "CE"],
+   390→                "email": "export@ankarasteel.com.tr",
+   391→                "phone": "+90 312 555 0190",
+   392→            },
+   393→            {
+   394→                "name": "Istanbul Textile Group",
+   395→                "country_code": "TR",
+   396→                "city": "Istanbul",
+   397→                "company_type": "manufacturer",
+   398→                "verified": True,
+   399→                "reliability_score": 8.0,
+   400→                "years_in_business": 22,
+   401→                "certifications": ["ISO 9001", "OEKO-TEX"],
+   402→                "email": "sales@istanbultextile.com.tr",
+   403→                "phone": "+90 212 444 0155",
+   404→            },
+   405→            {
+   406→                "name": "Guangzhou Electronics Co",
+   407→                "country_code": "CN",
+   408→                "city": "Guangzhou",
+   409→                "company_type": "manufacturer",
+   410→                "verified": False,
+   411→                "reliability_score": 6.0,
+   412→                "years_in_business": 8,
+   413→                "certifications": ["ISO 9001"],
+   414→                "email": "export@gz-electronics.cn",
+   415→            },
+   416→            {
+   417→                "name": "Baghdad Building Materials LLC",
+   418→                "country_code": "IQ",
+   419→                "city": "Baghdad",
+   420→                "company_type": "distributor",
+   421→                "verified": False,
+   422→                "reliability_score": 5.5,
+   423→                "years_in_business": 4,
+   424→                "certifications": [],
+   425→                "phone": "+964 780 123 4567",
+   426→            },
+   427→            {
+   428→                "name": "Dubai Trading House",
+   429→                "country_code": "AE",
+   430→                "city": "Dubai",
+   431→                "company_type": "trader",
+   432→                "verified": True,
+   433→                "reliability_score": 7.5,
+   434→                "years_in_business": 12,
+   435→                "certifications": ["ISO 9001"],
+   436→                "email": "trade@dubaitrading.ae",
+   437→            },
+   438→        ]
+   439→
+   440→        products = [
+   441→            {
+   442→                "name": "Steel Rebar 12mm",
+   443→                "category": "construction_materials",
+   444→                "hs_code": "72142000",
+   445→                "unit_price_usd": 580,
+   446→                "moq": 50,
+   447→                "unit": "ton",
+   448→                "origin_country": "TR",
+   449→                "company_name": "Ankara Steel Industries",
+   450→                "lead_time_days": 14,
+   451→                "weight_kg": 1000,
+   452→            },
+   453→            {
+   454→                "name": "Steel Rebar 12mm",
+   455→                "category": "construction_materials",
+   456→                "hs_code": "72142000",
+   457→                "unit_price_usd": 520,
+   458→                "moq": 100,
+   459→                "unit": "ton",
+   460→                "origin_country": "CN",
+   461→                "company_name": "Unnamed Chinese Supplier",
+   462→                "lead_time_days": 35,
+   463→                "weight_kg": 1000,
+   464→            },
+   465→            {
+   466→                "name": "Medical Scrubs",
+   467→                "category": "medical",
+   468→                "hs_code": "62114300",
+   469→                "unit_price_usd": 8.50,
+   470→                "moq": 500,
+   471→                "unit": "piece",
+   472→                "origin_country": "TR",
+   473→                "company_name": "Istanbul Textile Group",
+   474→                "lead_time_days": 10,
+   475→                "weight_kg": 0.3,
+   476→            },
+   477→            {
+   478→                "name": "Medical Scrubs",
+   479→                "category": "medical",
+   480→                "hs_code": "62114300",
+   481→                "unit_price_usd": 4.20,
+   482→                "moq": 1000,
+   483→                "unit": "piece",
+   484→                "origin_country": "CN",
+   485→                "company_name": "Unnamed Chinese Supplier",
+   486→                "lead_time_days": 30,
+   487→                "weight_kg": 0.3,
+   488→            },
+   489→            {
+   490→                "name": "Cement Portland 42.5",
+   491→                "category": "construction_materials",
+   492→                "hs_code": "25232900",
+   493→                "unit_price_usd": 85,
+   494→                "moq": 100,
+   495→                "unit": "ton",
+   496→                "origin_country": "TR",
+   497→                "company_name": "Turkish Cement Co",
+   498→                "lead_time_days": 5,
+   499→                "weight_kg": 1000,
+   500→            },
+   501→            {
+   502→                "name": "LED Light Fixtures",
+   503→                "category": "electrical",
+   504→                "hs_code": "94054090",
+   505→                "unit_price_usd": 22.00,
+   506→                "moq": 200,
+   507→                "unit": "piece",
+   508→                "origin_country": "CN",
+   509→                "company_name": "Guangzhou Electronics Co",
+   510→                "lead_time_days": 25,
+   511→                "weight_kg": 2.0,
+   512→            },
+   513→            {
+   514→                "name": "Ceramic Floor Tiles 60x60",
+   515→                "category": "construction_materials",
+   516→                "hs_code": "69072100",
+   517→                "unit_price_usd": 6.50,
+   518→                "moq": 500,
+   519→                "unit": "sqm",
+   520→                "origin_country": "TR",
+   521→                "company_name": "Turkish Ceramics Inc",
+   522→                "lead_time_days": 14,
+   523→                "weight_kg": 22,
+   524→            },
+   525→            {
+   526→                "name": "Generator Diesel 100kVA",
+   527→                "category": "power_generation",
+   528→                "hs_code": "85021100",
+   529→                "unit_price_usd": 8500,
+   530→                "moq": 1,
+   531→                "unit": "unit",
+   532→                "origin_country": "CN",
+   533→                "company_name": "Guangzhou Electronics Co",
+   534→                "lead_time_days": 45,
+   535→                "weight_kg": 1200,
+   536→            },
+   537→            {
+   538→                "name": "Generator Diesel 100kVA",
+   539→                "category": "power_generation",
+   540→                "hs_code": "85021100",
+   541→                "unit_price_usd": 12000,
+   542→                "moq": 1,
+   543→                "unit": "unit",
+   544→                "origin_country": "TR",
+   545→                "company_name": "Turkish Power Systems",
+   546→                "lead_time_days": 20,
+   547→                "weight_kg": 1200,
+   548→            },
+   549→            {
+   550→                "name": "PVC Pipes 110mm",
+   551→                "category": "construction_materials",
+   552→                "hs_code": "39172300",
+   553→                "unit_price_usd": 3.20,
+   554→                "moq": 1000,
+   555→                "unit": "meter",
+   556→                "origin_country": "TR",
+   557→                "company_name": "Turkish Plastics Co",
+   558→                "lead_time_days": 7,
+   559→                "weight_kg": 2.5,
+   560→            },
+   561→        ]
+   562→
+   563→        demand_signals = [
+   564→            {
+   565→                "signal_type": "tender",
+   566→                "title": "Basra Hospital Reconstruction — Medical Equipment",
+   567→                "description": "Tender for supply of medical equipment and consumables for Basra General Hospital reconstruction. Phase 2.",
+   568→                "buyer_name": "Iraq Ministry of Health",
+   569→                "buyer_country": "IQ",
+   570→                "products_needed": ["medical equipment", "medical scrubs", "hospital beds", "surgical instruments"],
+   571→                "estimated_budget_usd": 2500000,
+   572→                "tender_status": "open",
+   573→                "deadline_date": "2026-08-15",
+   574→                "confidence": 0.85,
+   575→            },
+   576→            {
+   577→                "signal_type": "project_requirement",
+   578→                "title": "New Baghdad Residential Complex — Construction Materials",
+   579→                "description": "5,000-unit residential project in Baghdad requiring steel, cement, tiles, and plumbing." ,
+   580→                "buyer_name": "Al-Rafidain Development Co",
+   581→                "buyer_country": "IQ",
+   582→                "products_needed": ["steel rebar", "cement", "ceramic tiles", "pvc pipes"],
+   583→                "estimated_budget_usd": 15000000,
+   584→                "deadline_date": "2026-09-01",
+   585→                "confidence": 0.75,
+   586→            },
+   587→            {
+   588→                "signal_type": "rfq",
+   589→                "title": "Emergency Generator Procurement — Erbil",
+   590→                "description": "RFQ for 20 diesel generators for Erbil industrial zone power backup.",
+   591→                "buyer_name": "Erbil Industrial Authority",
+   592→                "buyer_country": "IQ",
+   593→                "products_needed": ["diesel generator", "generator spare parts"],
+   594→                "estimated_budget_usd": 250000,
+   595→                "deadline_date": "2026-07-10",
+   596→                "confidence": 0.90,
+   597→            },
+   598→            {
+   599→                "signal_type": "infrastructure_project",
+   600→                "title": "Saudi NEOM Extension — Supplier Registration Open",
+   601→                "description": "NEOM project opening supplier registration for construction materials, electrical, and HVAC.",
+   602→                "buyer_name": "NEOM Project",
+   603→                "buyer_country": "SA",
+   604→                "products_needed": ["steel rebar", "led lighting", "hvac systems", "cement", "ceramic tiles"],
+   605→                "estimated_budget_usd": 500000000,
+   606→                "deadline_date": "2026-12-31",
+   607→                "confidence": 0.95,
+   608→            },
+   609→            {
+   610→                "signal_type": "buyer_inquiry",
+   611→                "title": "UAE Hospital Group — Medical Consumables Annual Contract",
+   612→                "description": "Annual contract for medical consumables supply to 5 hospitals in UAE.",
+   613→                "buyer_name": "Emirates Healthcare Group",
+   614→                "buyer_country": "AE",
+   615→                "products_needed": ["medical scrubs", "surgical gloves", "disposable syringes"],
+   616→                "estimated_budget_usd": 500000,
+   617→                "confidence": 0.70,
+   618→            },
+   619→            {
+   620→                "signal_type": "reconstruction_need",
+   621→                "title": "Aleppo Reconstruction — Phase 3 Materials",
+   622→                "description": "Reconstruction of 2,000 housing units in Aleppo. Seeking reliable suppliers of construction materials.",
+   623→                "buyer_name": "Syria Reconstruction Authority",
+   624→                "buyer_country": "SY",
+   625→                "products_needed": ["steel rebar", "cement", "ceramic tiles", "pvc pipes", "electrical cable"],
+   626→                "estimated_budget_usd": 8500000,
+   627→                "deadline_date": "2026-10-01",
+   628→                "confidence": 0.60,
+   629→            },
+   630→            {
+   631→                "signal_type": "tender",
+   632→                "title": "Kuwait Oil Company — Pipeline Materials Tender",
+   633→                "description": "Annual tender for oil pipeline materials and fittings.",
+   634→                "buyer_name": "Kuwait Oil Company",
+   635→                "buyer_country": "KW",
+   636→                "products_needed": ["steel pipes", "pvc pipes", "pipe fittings"],
+   637→                "estimated_budget_usd": 5000000,
+   638→                "tender_status": "announced",
+   639→                "deadline_date": "2026-09-15",
+   640→                "confidence": 0.80,
+   641→            },
+   642→        ]
+   643→
+   644→        market_intel = [
+   645→            {
+   646→                "intel_type": "regulation_change",
+   647→                "title": "Iraq Lifts Import Ban on Turkish Steel Products",
+   648→                "summary": "Iraq has lifted the 2024 import ban on Turkish steel products, effective immediately. 15% tariff applies. This opens a $200M/year market.",
+   649→                "countries_affected": ["IQ", "TR"],
+   650→                "products_affected": ["steel rebar", "structural steel", "steel pipes"],
+   651→                "sentiment": "opportunity",
+   652→                "impact_score": 85,
+   653→                "confidence": 0.95,
+   654→            },
+   655→            {
+   656→                "intel_type": "market_shortage",
+   657→                "title": "Generator Shortage in Iraq — Summer Demand Surge",
+   658→                "summary": "Iraq faces acute generator shortage as summer temperatures hit 50°C. Local suppliers sold out. Import window: urgent.",
+   659→                "countries_affected": ["IQ"],
+   660→                "products_affected": ["diesel generator", "power generator"],
+   661→                "sentiment": "opportunity",
+   662→                "impact_score": 90,
+   663→                "confidence": 0.90,
+   664→            },
+   665→            {
+   666→                "intel_type": "infrastructure_announcement",
+   667→                "title": "Qatar Announces $2B Healthcare Expansion Program",
+   668→                "summary": "Qatar's Ministry of Health announces $2 billion hospital construction and medical equipment procurement program for 2026-2028.",
+   669→                "countries_affected": ["QA"],
+   670→                "products_affected": ["medical equipment", "hospital beds", "medical consumables"],
+   671→                "sentiment": "opportunity",
+   672→                "impact_score": 75,
+   673→                "confidence": 0.85,
+   674→            },
+   675→            {
+   676→                "intel_type": "currency_event",
+   677→                "title": "Turkish Lira Depreciates 12% Against USD",
+   678→                "summary": "TRY fell 12% this quarter, making Turkish exports significantly more competitive. Window for TR-sourced goods.",
+   679→                "countries_affected": ["TR"],
+   680→                "products_affected": [],
+   681→                "sentiment": "opportunity",
+   682→                "impact_score": 70,
+   683→                "confidence": 0.95,
+   684→            },
+   685→            {
+   686→                "intel_type": "sanctions_update",
+   687→                "title": "EU Sanctions on Iran — Opportunity for Alternative Supply Routes",
+   688→                "summary": "Updated EU sanctions on Iran create supply gaps in regional markets. Turkey positioned as alternative source.",
+   689→                "countries_affected": ["IR", "TR"],
+   690→                "products_affected": ["industrial equipment", "chemicals"],
+   691→                "sentiment": "opportunity",
+   692→                "impact_score": 60,
+   693→                "confidence": 0.80,
+   694→            },
+   695→        ]
+   696→
+   697→        return companies, products, demand_signals, market_intel
+   698→
+   699→    def print_opportunity_card(
+   700→        self,
+   701→        opp: DetectedOpportunity,
+   702→        profitability: ProfitabilityResult,
+   703→        risk: RiskAssessment,
+   704→        score: OpportunityScore,
+   705→    ) -> str:
+   706→        """Generate a formatted opportunity card."""
+   707→        rec_type, rec_msg = self.decision_engine.recommend_action(opp, score, risk)
+   708→
+   709→        return f"""
+   710→╔══════════════════════════════════════════════════════════════════════════╗
+   711→║  {opp.title[:64]} 
+   712→╠══════════════════════════════════════════════════════════════════════════╣
+   713→║  Type:        {opp.opportunity_type.value:<45s} Score: {score.final_score:5.1f}/100 │ Tier: {score.tier}
+   714→║  Source:      {opp.source_country:<10s} → Target: {opp.target_country:<10s}
+   715→║  Product:      {opp.product_category or 'N/A':<50s}
+   716→╠══════════════════════════════════════════════════════════════════════════╣
+   717→║  FINANCIALS
+   718→║  Capital Required:  ${profitability.cost_breakdown.total_cost_usd:>14,.2f}
+   719→║  Expected Revenue:  ${profitability.expected_selling_price_usd:>14,.2f}
+   720→║  Expected Profit:   ${profitability.expected_net_profit_usd:>14,.2f}
+   721→║  Expected ROI:      {profitability.expected_roi_pct:>13.1f}%
+   722→║  Cash Cycle:        {profitability.cash_conversion_cycle_days:>10} days
+   723→╠══════════════════════════════════════════════════════════════════════════╣
+   724→║  RISK ASSESSMENT
+   725→║  Composite Risk:    {risk.composite_risk_score:>10.1f}/100 ({risk.risk_level})
+   726→║  Key Risks:         {risk.key_risks[0] if risk.key_risks else 'None identified':<46s}
+   727→╠══════════════════════════════════════════════════════════════════════════╣
+   728→║  WHY THIS EXISTS
+   729→║  {opp.why_exists[:62]}
+   730→║  Window: {opp.window_estimate or 'Unknown':<54s}
+   731→║  Repeatable: {'Yes' if opp.is_repeatable else 'No':<50s}
+   732→╠══════════════════════════════════════════════════════════════════════════╣
+   733→║  RECOMMENDATION: {rec_type.value.upper()}
+   734→║  {rec_msg[:62]}
+   735→╚══════════════════════════════════════════════════════════════════════════╝
+   736→"""
