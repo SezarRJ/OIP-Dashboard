@@ -1,0 +1,931 @@
+     1→# OPPORTUNITY INTELLIGENCE PLATFORM (OIP)
+     2→## Complete Application Workflow — 14-Stage Architecture
+     3→
+     4→**Version:** 2.0.0
+     5→**Classification:** Personal AI Opportunity Radar — Not SaaS — Single Operator
+     6→**Core Question:** *"If I had \$X available today, where should I deploy it for highest probability-adjusted profit?"*
+     7→
+     8→---
+     9→
+    10→## ARCHITECTURE OVERVIEW
+    11→
+    12→```
+    13→                        ┌───────────────────────────────────────┐
+    14→                        │         THE OIP DATA RIVER            │
+    15→                        │                                       │
+    16→  RAW WORLD ────────────┤  1.COLLECT → 2.CLEAN → 3.RESOLVE     │
+    17→  (web, news,           │       ↓           ↓         ↓         │
+    18→   tenders, trade       │  4.GRAPH → 5.SIGNALS → 6.DETECT      │
+    19→   data, social)        │       ↓           ↓         ↓         │
+    20→                        │  7.VALIDATE → 8.PROFIT → 9.RISK       │
+    21→                        │       ↓           ↓         ↓         │
+    22→                        │  10.SCORE → 11.DEBATE → 12.DECIDE     │
+    23→                        │       ↓           ↓         ↓         │
+    24→  OPERATOR ←────────────┤  13.ACT → 14.LEARN (feedback loop)   │
+    25→  (daily action plan    │                                       │
+    26→   + capital report)    └───────────────────────────────────────┘
+    27→```
+    28→
+    29→### Data Flow Principle
+    30→
+    31→Every stage feeds the next. No stage calls backwards. The feedback loop (Stage 14) feeds Stage 10 (scoring weights) and Stage 11 (debate priors) asynchronously — it never blocks the forward pipeline.
+    32→
+    33→---
+    34→
+    35→## STAGE 1 — CONTINUOUS DATA COLLECTION
+    36→
+    37→### Purpose
+    38→Transform the chaotic open web and structured data sources into a raw intelligence stream. This is the platform's sensory nervous system.
+    39→
+    40→### Architecture
+    41→
+    42→```
+    43→┌──────────────────────────────────────────────────────────────────┐
+    44→│                    COLLECTION ORCHESTRATOR                        │
+    45→│                                                                  │
+    46→│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐           │
+    47→│  │ MARKETPLACE│ │ TRADE DB │ │ TENDER   │ │ NEWS     │  ...      │
+    48→│  │ COLLECTORS│ │COLLECTORS│ │COLLECTORS│ │COLLECTORS│           │
+    49→│  └─────┬─────┘ └─────┬────┘ └─────┬────┘ └─────┬────┘           │
+    50→│        │             │            │            │                 │
+    51→│  ┌─────┴─────────────┴────────────┴────────────┴─────┐          │
+    52→│  │              CONCURRENT ASYNC EXECUTOR              │          │
+    53→│  │         (rate-limited, proxy-rotated, retried)      │          │
+    54→│  └───────────────────────┬────────────────────────────┘          │
+    55→│                          ↓                                       │
+    56→│                  RAW INTELLIGENCE STREAM                          │
+    57→│               (append-only, timestamped, hashed)                  │
+    58→└──────────────────────────────────────────────────────────────────┘
+    59→```
+    60→
+    61→### Inputs
+    62→20+ data source categories: B2B marketplaces (Alibaba, Made-in-China, TradeKey), trade databases (UN Comtrade, ITC TradeMap), tender platforms (DGMarket, Etimad, EKAP), news sources (Reuters, Bloomberg, Trade Arabia), government portals, logistics providers, search engines, business directories, industry forums, social media, economic reports.
+    63→
+    64→### Processing Logic
+    65→
+    66→Each collector is an isolated async agent with:
+    67→1. **Authentication/session management** — API keys, cookie jars, login flows
+    68→2. **Rate limiting with jitter** — prevents IP bans, respects robots.txt
+    69→3. **Proxy rotation** — residential/mobile proxies for geo-blocked sources
+    70→4. **Incremental collection** — If-Modified-Since, ETags, cursor-based pagination
+    71→5. **Content fingerprinting** — SHA-256 of normalized content to skip duplicates at ingest
+    72→6. **Error classification** — transient (retry with backoff) vs permanent (quarantine source)
+    73→7. **Collection health metrics** — items/sec, error rate, freshness age
+    74→
+    75→### AI Agents Involved
+    76→- **Collection Scheduler Agent** — adjusts frequency based on source velocity (high-churn sources get higher frequency)
+    77→- **Source Health Monitor Agent** — detects silent failures (source still responding but returning stale/empty data)
+    78→- **Adaptive Scraper Agent** — when a site changes its DOM structure, detects the break and suggests new selectors
+    79→
+    80→### Output: RawItem
+    81→```
+    82→RawItem {
+    83→    item_id: UUID, source_name: str, source_type: enum
+    84→    collection_timestamp: datetime, source_timestamp: datetime
+    85→    content_type: enum, raw_content: bytes, url: str
+    86→    content_hash: str, parse_attempts: int, parse_status: enum
+    87→    collector_version: str
+    88→}
+    89→```
+    90→
+    91→### Storage
+    92→- PostgreSQL raw_items table (append-only, partitioned by week)
+    93→- S3/MinIO for PDFs and large HTML
+    94→- collection_runs table — one row per collector per run with stats
+    95→
+    96→### Decision Criteria
+    97→- **Frequency adjustment:** >80% new items per run → increase frequency. <20% new → decrease.
+    98→- **Source quarantine:** Error rate >30% over 6 consecutive runs → flag for manual review.
+    99→- **Duplicate suppression:** Identical content hashes within 24h → dropped at ingest.
+   100→
+   101→---
+   102→
+   103→## STAGE 2 — DATA CLEANING & NORMALIZATION
+   104→
+   105→### Purpose
+   106→Convert the raw, multilingual, inconsistent data stream into structured, normalized, trusted records.
+   107→
+   108→### Processing Pipeline
+   109→
+   110→```
+   111→RawItem → LANGUAGE DETECT → DECODE & EXTRACT → SPAM FILTER → FRAUD DETECTOR
+   112→       → CURRENCY NORM (→ USD) → UNIT NORM (→ SI) → NAME NORM
+   113→       → ADDRESS NORM → COUNTRY NORM (→ ISO 3166-1 alpha-2)
+   114→       → DATE NORM (→ UTC ISO 8601) → PHONE NORM (→ E.164)
+   115→       → QUALITY SCORE (0-10) → CleanedItem
+   116→```
+   117→
+   118→### AI Agents Involved
+   119→- **Spam Detection Agent** — embedding-based classifier using multilingual sentence embeddings (LaBSE) for Arabic, Chinese, Turkish, Farsi
+   120→- **Fraud Pattern Agent** — rule-engine + anomaly detection. Flags: newly registered domains, email-only contact, prices >3σ below category mean, mismatched country/phone
+   121→- **Deduplication Agent** — fuzzy matching: same if company name similarity >0.85 AND city matches AND product similarity >0.80
+   122→
+   123→### Output: CleanedItem
+   124→```
+   125→CleanedItem {
+   126→    item_id: UUID, raw_item_id: UUID, entity_type: enum
+   127→    language: str, company_name: str, country_code: str, city: str
+   128→    address_structured: {street, district, city, region, postal_code, country}
+   129→    contact: {email, phone, whatsapp, website}
+   130→    products: [NormalizedProduct], demand: NormalizedDemand, intel: NormalizedIntel
+   131→    completeness_score: float, spam_probability: float, fraud_probability: float
+   132→    is_duplicate: bool, duplicate_of: UUID
+   133→}
+   134→```
+   135→
+   136→### Decision Criteria
+   137→- **Discard:** Spam probability >0.90 OR fraud probability >0.80 → quarantine
+   138→- **Review:** Completeness <3.0/10 AND entity_type=COMPANY → human review queue
+   139→- **Merge:** Duplicate confidence >0.85 → merge, update freshness timestamp
+   140→
+   141→---
+   142→
+   143→## STAGE 3 — ENTITY RESOLUTION
+   144→
+   145→### Purpose
+   146→The same company exists on Alibaba as "Ankara Çelik Sanayi A.Ş.", on TradeKey as "Ankara Steel Industries", and in UN Comtrade as reporter code 792. Create unified master entities — one golden record per real-world entity.
+   147→
+   148→### Processing Logic
+   149→
+   150→```
+   151→CleanedItems → CANDIDATE GENERATION (name n-gram blocking, phone/email exact match,
+   152→               domain match, geo-hash proximity)
+   153→            → PAIRWISE SCORING (name similarity 0.30 + location match 0.20
+   154→               + contact match 0.25 + product overlap 0.15 + certifications 0.10)
+   155→            → GRAPH CLUSTERING (connected components >0.75, Louvain community detection)
+   156→            → GOLDEN RECORD GENERATION (best field per source reliability)
+   157→            → MasterEntity
+   158→```
+   159→
+   160→### AI Agents Involved
+   161→- **Entity Resolution Agent** — runs pairwise scoring and clustering. Retrained on operator feedback.
+   162→- **Ambiguity Resolution Agent** — handles gray zone (0.65-0.85 similarity). Presents cases with recommendations.
+   163→- **Golden Record Agent** — selects best field values preferring: verified sources > government data > direct manufacturer claims > marketplace listings.
+   164→
+   165→### Output — Master Entity Types
+   166→
+   167→```
+   168→MasterCompany {
+   169→    master_id: UUID, canonical_name: str, aliases: [str]
+   170→    names_localized: {lang: str}, country_code: str, city: str
+   171→    geolocation: (lat, lon), contact: {email, phone, whatsapp, website}
+   172→    company_type: enum, employees_estimate: int, years_in_business: int
+   173→    certifications: [str], reliability_score: float, source_records: [UUID]
+   174→    confidence: float, first_seen: datetime, last_updated: datetime
+   175→}
+   176→
+   177→MasterProduct {
+   178→    master_id: UUID, canonical_name: str, category: str, hs_code: str
+   179→    specifications_normalized: JSON, manufacturer_master_id: UUID
+   180→    source_records: [UUID], confidence: float
+   181→}
+   182→
+   183→MasterDemand {
+   184→    master_id: UUID, signal_type: enum, title: str, description: str
+   185→    buyer_master_id: UUID, buyer_country: str, products_needed: [str]
+   186→    estimated_budget_usd: float, deadline: datetime, tender_ref: str
+   187→    tender_status: enum, source_records: [UUID], confidence: float
+   188→}
+   189→```
+   190→
+   191→### Storage
+   192→- master_companies table with PostGIS geography, GIN trigram indexes
+   193→- master_products table with HS code index
+   194→- master_demands table with deadline index
+   195→- entity_resolution_edges table (source_A, source_B, similarity_score, resolved_status)
+   196→
+   197→---
+   198→
+   199→## STAGE 4 — KNOWLEDGE GRAPH CREATION
+   200→
+   201→### Purpose
+   202→Connect every entity into a traversable market graph revealing hidden relationships.
+   203→
+   204→### Graph Schema
+   205→
+   206→**Node Types:** COMPANY, PRODUCT, DEMAND, COUNTRY, PORT, HS_CODE, PROJECT, TENDER
+   207→
+   208→**Edge Types (weighted, directed where meaningful):**
+   209→- COMPANY → MANUFACTURES → PRODUCT (capacity, leadtime)
+   210→- COMPANY → DISTRIBUTES → PRODUCT (region, markup)
+   211→- COMPANY → EXPORTS_TO → COUNTRY (volume_usd, hs)
+   212→- PRODUCT → HAS_HS_CODE → HS_CODE (confidence)
+   213→- PRODUCT → SHIPS_VIA → ROUTE (cost, days)
+   214→- DEMAND → NEEDS → PRODUCT (qty, deadline)
+   215→- DEMAND → ISSUED_BY → COMPANY (role: buyer)
+   216→- DEMAND → LOCATED_IN → COUNTRY (city)
+   217→- PROJECT → REQUIRES → PRODUCT (budget_line)
+   218→- PROJECT → LOCATED_IN → COUNTRY (city, gps)
+   219→- TENDER → SEEKS → PRODUCT (lot_no, qty)
+   220→- COUNTRY → HAS_PORT → PORT (type)
+   221→- COUNTRY → HAS_TARIFF → HS_CODE (rate, effective)
+   222→- COUNTRY → TRADES_WITH → COUNTRY (volume, balance)
+   223→- ROUTE → CONNECTS → PORT → PORT (mode, cost, freq)
+   224→
+   225→**Derived Edges (computed, not stored):**
+   226→- COMPANY → CAN_FULFILL → DEMAND (match score)
+   227→- PRODUCT → ARBITRAGE → COUNTRY (price_gap)
+   228→- COMPANY → COMPETES_WITH → COMPANY (product overlap)
+   229→
+   230→### Technology
+   231→- **Storage:** Neo4j or PostgreSQL with Apache AGE for production. NetworkX + in-memory dicts for lightweight operation.
+   232→- **Query language:** Cypher (Neo4j/AGE)
+   233→- **Indexes:** Node property indexes on country_code, hs_code, product_category
+   234→
+   235→### Key Queries
+   236→
+   237→```cypher
+   238→// Products needed by active tenders where supply exists
+   239→MATCH (d:DEMAND {status:'active'})-[:NEEDS]->(p:PRODUCT)<-[:MANUFACTURES]-(c:COMPANY)
+   240→WHERE d.deadline > date() AND c.country <> d.country
+   241→RETURN c, p, d
+   242→
+   243→// Arbitrage: products with >30% price gap between countries
+   244→MATCH (p1:PRODUCT)-[:HAS_HS_CODE]->(hs:HS_CODE)<-[:HAS_HS_CODE]-(p2:PRODUCT)
+   245→WHERE p1.country <> p2.country AND p2.unit_price > p1.unit_price * 1.3
+   246→RETURN p1, p2, (p2.unit_price - p1.unit_price) / p1.unit_price as margin
+   247→
+   248→// Companies positioned for reconstruction project
+   249→MATCH (proj:PROJECT {type:'reconstruction'})-[:REQUIRES]->(p:PRODUCT)
+   250→MATCH (c:COMPANY)-[:MANUFACTURES]->(p)-[:EXPORTS_TO]->(proj.country)
+   251→RETURN c, count(p) as products_matched ORDER BY products_matched DESC
+   252→```
+   253→
+   254→---
+   255→
+   256→## STAGE 5 — SIGNAL DETECTION
+   257→
+   258→### Purpose
+   259→The continuous radar. Scan the unified entity stream + knowledge graph for statistically significant changes that may indicate opportunity.
+   260→
+   261→### Signal Types and Detection Methods
+   262→
+   263→| Signal | Detection Method | Sensitivity |
+   264→|--------|-----------------|-------------|
+   265→| Demand Spike | Product mentions >2σ above 30-day rolling mean | High |
+   266→| Demand Collapse | Product mentions drop >50% vs 90-day baseline | Medium |
+   267→| Supply Shortage | Active suppliers drop below threshold OR "shortage" in news sentiment | Critical |
+   268→| Supply Surplus | Price drops >2σ below category mean | Medium |
+   269→| Price Increase | Unit price up >15% in 30 days | Medium |
+   270→| Price Decrease | Unit price down >15% in 30 days | High |
+   271→| New Supplier | MasterCompany created, not seen before | Medium |
+   272→| New Buyer | MasterDemand from a buyer not in graph | Medium |
+   273→| New Project | Project-type demand with budget >$1M | High |
+   274→| New Tender | Tender open with deadline within 30 days | Critical |
+   275→| Regulation Change | MarketIntel with regulation_change + opportunity sentiment | Critical |
+   276→| Tariff Change | Duty rate changed >2% | High |
+   277→| Shipping Cost Change | Container cost changed >20% | Medium |
+   278→| Currency Event | Exchange rate moved >5% in 7 days | High |
+   279→| Market Anomaly | Multiple signals for same product/country simultaneously | High |
+   280→
+   281→### AI Agents Involved
+   282→- **Statistical Signal Agent** — rolling z-score detection on all time-series metrics
+   283→- **NLP Signal Agent** — scans MarketIntel for signal keywords, classifies sentiment, extracts affected entities
+   284→- **Cross-Signal Correlation Agent** — multiple weak signals → strong composite signal
+   285→- **Anomaly Detection Agent** — Isolation Forest on (product, country, price, volume, count, sentiment)
+   286→
+   287→### Output: MarketSignal
+   288→```
+   289→MarketSignal {
+   290→    signal_id: UUID, signal_type: enum, detection_method: str
+   291→    entities_involved: {products: [UUID], countries: [str], companies: [UUID]}
+   292→    metrics: {current_value: float, baseline_value: float, z_score: float, confidence: float}
+   293→    source_items: [UUID], detected_at: datetime, severity: enum
+   294→    expires_at: datetime, related_signals: [UUID]
+   295→}
+   296→```
+   297→
+   298→### Storage
+   299→- market_signals table with time-series partition
+   300→- Signal decay: LOW expires 7 days, MEDIUM 30 days, HIGH 90 days, CRITICAL never
+   301→
+   302→---
+   303→
+   304→## STAGE 6 — OPPORTUNITY DETECTION
+   305→
+   306→### Purpose
+   307→Convert signals into concrete, named opportunities. A signal says "steel prices are up in Iraq." An opportunity says "Buy Turkish rebar at $580/ton, ship to Basra at $55/ton, clear customs at 5% duty, sell at $780/ton — 22% net margin, repeatable monthly."
+   308→
+   309→### 14 Detector Agents
+   310→
+   311→| # | Detector | Pattern | Key Trigger |
+   312→|---|----------|---------|-------------|
+   313→| D1 | Trade Arbitrage | Price_A + shipping + duties + risk < Price_B | Price divergence for same HS code |
+   314→| D2 | Information Arbitrage | Knowledge of demand before market | MarketIntel ahead of public posting |
+   315→| D3 | Supply Gap | Demand exists, zero local supply | Demand spike + no local suppliers |
+   316→| D4 | Demand Gap | Supply exists, no visible demand (create market) | Supply surplus + zero demand signals |
+   317→| D5 | Inventory Liquidation | Price >2σ below mean, large MOQ | Price decrease + high MOQ + urgency |
+   318→| D6 | Project Procurement | Large project with specific needs | New project signal + budget >$100K |
+   319→| D7 | Tender Opportunity | Open tender + matching supply | New tender + supplier match in graph |
+   320→| D8 | Reconstruction | Post-conflict + construction materials | Reconstruction keywords + SY/IQ/LY |
+   321→| D9 | Regional Shortage | Supply disruption across >=2 countries | Multiple shortage signals |
+   322→| D10 | Emerging Demand | Same product requested >=3x in 60 days | Demand spikes for quiet product |
+   323→| D11 | Regulatory Change | Regulation creates inefficiency window | Regulation/tariff/sanctions change |
+   324→| D12 | Shipping Route Advantage | Proximity or new route gives edge | Shipping cost change + proximity check |
+   325→| D13 | Supplier-Buyer Match | Supplier has what buyer explicitly needs | New supplier + new demand in graph |
+   326→| D14 | Brokerage | High-value demand + matching supply, $0 capital | Demand budget >$50K + supplier match |
+   327→
+   328→### For Every Detected Opportunity, Answer:
+   329→- **Why does this exist?** — Signal evidence + graph analysis
+   330→- **Why would competitors miss it?** — How many other suppliers are connected to this demand in the graph?
+   331→- **What capital is required?** — Estimated from purchase + shipping + duties
+   332→- **What is the timeline?** — Cash conversion cycle estimate
+   333→- **Is it repeatable?** — Recurring demand check
+   334→- **What is the window?** — Deadline-driven or market-efficiency-driven
+   335→
+   336→### Output: DetectedOpportunity
+   337→```
+   338→DetectedOpportunity {
+   339→    opportunity_id: UUID, opportunity_type: enum, title: str, description: str
+   340→    source_country: str, target_country: str
+   341→    source_companies: [UUID], target_buyers: [UUID]
+   342→    products: [{master_product_id: UUID, hs_code: str, quantity_estimate: float}]
+   343→    triggering_signals: [UUID], evidence_strength: float
+   344→    capital_required_estimate: float, profit_estimate: float
+   345→    timeline_estimate_days: int, window_estimate: str
+   346→    is_repeatable: bool, competitor_count: int
+   347→    why_exists: str, competitor_analysis: str
+   348→    detected_at: datetime, confidence: float, urgency: enum
+   349→}
+   350→```
+   351→
+   352→---
+   353→
+   354→## STAGE 7 — VALIDATION ENGINE
+   355→
+   356→### Purpose
+   357→Before committing capital, every opportunity must survive verification. The internet contains lies, scams, outdated listings, and phantom companies.
+   358→
+   359→### Validation Pipeline
+   360→
+   361→```
+   362→DetectedOpportunity → 1. SUPPLIER VERIFICATION (WHOIS, SSL, business registry,
+   363→                         certifications check, email age, social presence, Street View)
+   364→                    → 2. BUYER VERIFICATION (government gazette, commercial registry,
+   365→                         credit check, tender reference cross-check)
+   366→                    → 3. DEMAND VERIFICATION (cross-reference tender on multiple
+   367→                         sources, verify tender ref, check procuring entity)
+   368→                    → 4. PRICE VERIFICATION (check against other suppliers,
+   369→                         UN Comtrade unit values, historical records; flag if >30% off median)
+   370→                    → 5. FEASIBILITY CHECK (export legality, import legality,
+   371→                         sanctions OFAC/EU/UN, dual-use goods, required licenses)
+   372→                    → ValidatedOpportunity
+   373→```
+   374→
+   375→### AI Agents Involved
+   376→- **Supplier Verification Agent** — 0-10 trust score from verification signals
+   377→- **Buyer Due Diligence Agent** — government procurement portals, registries, sanctions lists
+   378→- **Price Sanity Agent** — DBSCAN outlier detection on comparable prices
+   379→- **Feasibility Agent** — export/import regulations, sanctions, licensing
+   380→
+   381→### Output: ValidatedOpportunity
+   382→```
+   383→ValidatedOpportunity {
+   384→    opportunity_id: UUID, detected_opportunity_id: UUID
+   385→    supplier_validation_score: float, buyer_validation_score: float
+   386→    demand_validation_score: float, price_accuracy_score: float
+   387→    feasibility_score: float, composite_validation_score: float
+   388→    validation_class: enum  # VERIFIED, PARTIALLY_VERIFIED, SPECULATIVE
+   389→    confidence: float, source_reliability_score: float
+   390→    red_flags: [{flag_type: str, severity: enum, description: str}]
+   391→    verification_evidence: [{check_type: str, result: str, source: str, timestamp: datetime}]
+   392→    requires_human_review: bool
+   393→}
+   394→```
+   395→
+   396→### Decision Criteria
+   397→- **VERIFIED:** Composite >= 7.0 AND zero high-severity red flags → proceed
+   398→- **PARTIALLY VERIFIED:** Composite 4.0-6.9 OR 1-2 medium red flags → caution
+   399→- **SPECULATIVE:** Composite < 4.0 OR any high-severity red flag → archive
+   400→- **Human review trigger:** Confidence < 0.60 AND value > $50K
+   401→
+   402→---
+   403→
+   404→## STAGE 8 — PROFITABILITY ENGINE
+   405→
+   406→### Purpose
+   407→Transform "this looks interesting" into "$X net profit at Y% ROI in Z days." All-in cost modeling — no hidden costs, no optimistic assumptions.
+   408→
+   409→### Full Cost Model
+   410→
+   411→```
+   412→EXPECTED REVENUE = Selling Price x Quantity
+   413→
+   414→COST STACK:
+   415→  - PURCHASE COST      = Unit Price x Quantity x (1 + buffer%)
+   416→  - SHIPPING COST      = Container/per-kg rate x quantity x mode multiplier
+   417→                          (sea=1.0, land=0.7, air=3.5)
+   418→  - INSURANCE          = Cargo Value x 1% (adjustable by route)
+   419→  - CUSTOMS DUTIES     = CIF Value x Duty Rate (HS-code + country-pair specific)
+   420→  - VAT / SALES TAX    = (CIF + Duty) x VAT Rate (country-specific)
+   421→  - HANDLING           = Purchase Cost x 2%
+   422→  - WAREHOUSING        = Purchase Cost x 1% x months_stored
+   423→  - FINANCING          = Purchase Cost x Annual Rate x (cash_cycle_days / 365)
+   424→  - BROKERAGE FEE      = Deal Size x Rate% (if applicable)
+   425→  - MISCELLANEOUS      = Purchase Cost x 2% (contingency)
+   426→
+   427→TOTAL COST = sum of all above
+   428→
+   429→GROSS PROFIT = Revenue - Purchase Cost
+   430→NET PROFIT   = Revenue - Total Cost
+   431→ROI          = Net Profit / Total Cost x 100
+   432→CASH CYCLE   = days from payment to collection
+   433→ANNUALIZED ROI = ROI x (365 / cash_cycle_days)
+   434→BREAK-EVEN   = Total Cost / Unit Margin
+   435→```
+   436→
+   437→### Market-Driven Pricing (not flat 25%)
+   438→
+   439→| Corridor | Base Margin | Rationale |
+   440→|----------|------------|-----------|
+   441→| TR->IQ (land) | 15-23% | Competitive, fast, established |
+   442→| TR->SY (land) | 20-28% | Higher risk, less competition |
+   443→| TR->SA (sea) | 12-18% | Competitive GCC market |
+   444→| CN->IQ (sea) | 22-30% | Long chain, financing cost |
+   445→| CN->SA (sea) | 15-22% | Competitive, established |
+   446→| CN->IR (sea) | 22-30% | Sanctions premium |
+   447→
+   448→Small deals (<$10K): +8-12% margin bonus. Large deals (>$500K): -3-5%.
+   449→
+   450→### Sensitivity Analysis
+   451→- **Optimistic:** Revenue +20%, Costs -10%
+   452→- **Pessimistic:** Revenue -20%, Costs +10%
+   453→- **Monte Carlo:** 1000 iterations with +/-20% variance per component
+   454→
+   455→### AI Agents Involved
+   456→- **Pricing Agent** — market-clearing price from graph comparables + UN Comtrade unit values + demand budget indicators
+   457→- **Cost Estimation Agent** — fills missing costs from shipping routes, customs rates, insurance tables
+   458→- **Sensitivity Agent** — Monte Carlo simulation for profit distribution
+   459→
+   460→### Output: FinancialProfile
+   461→```
+   462→FinancialProfile {
+   463→    opportunity_id: UUID
+   464→    costs: {purchase, shipping, insurance, customs_duty, vat_tax, other_taxes,
+   465→            handling, warehousing, financing, brokerage_fee, miscellaneous, total}
+   466→    expected_selling_price: float, expected_commission: float
+   467→    gross_profit: float, net_profit: float, roi_pct: float
+   468→    annualized_roi_pct: float, cash_conversion_days: int
+   469→    break_even_units: int, profit_per_dollar_invested: float
+   470→    optimistic_net_profit: float, pessimistic_net_profit: float
+   471→    profit_volatility: float, probability_of_profit: float
+   472→    comparable_prices: [{source, price, date}]
+   473→}
+   474→```
+   475→
+   476→---
+   477→
+   478→## STAGE 9 — RISK ENGINE
+   479→
+   480→### Purpose
+   481→Profit without risk assessment is gambling. 11-dimensional risk profile → unified risk score.
+   482→
+   483→### 11 Risk Dimensions
+   484→
+   485→| # | Dimension | Weight | Key Inputs |
+   486→|---|-----------|--------|-----------|
+   487→| R1 | Supplier Risk | 20% | Verification score, years in business, certifications, contact completeness |
+   488→| R2 | Buyer Risk | 15% | Government/corporate/unknown, verifiable track record |
+   489→| R3 | Country Risk | 15% | Baselined: AE=15, SA=20, IQ=50, SY=70, IR=60. World Bank governance indicators |
+   490→| R4 | Political Risk | 8% | Sanctions exposure, conflict zones, political instability |
+   491→| R5 | Currency Risk | 10% | TRY=25% vol, IRR=35% (+convertibility), SAR=1% (pegged) |
+   492→| R6 | Logistics Risk | 10% | Distance, border crossings, port efficiency, route reliability |
+   493→| R7 | Customs Risk | 10% | Country clearance complexity, HS-code restrictions, documentation |
+   494→| R8 | Payment Risk | 10% | LC=20, Advance=10, TT=35, Open Account=60. Country banking restrictions |
+   495→| R9 | Fraud Risk | 5% | Spam probability, fraud patterns, verification gaps, too-good-to-be-true |
+   496→| R10 | Market Risk | 5% | Opportunity-type volatility: tenders=35, arbitrage=30, reconstruction=45 |
+   497→| R11 | Execution Risk | 7% | Complexity: distance + language + parties + documentation |
+   498→
+   499→```
+   500→UNIFIED RISK SCORE = sum(weight_i x risk_component_i)
+   501→
+   502→Risk Levels:
+   503→  0-25  = LOW      (proceed with standard precautions)
+   504→  25-50 = MEDIUM   (proceed with mitigations)
+   505→  50-75 = HIGH     (requires significant risk management)
+   506→  75-100 = EXTREME (avoid unless extraordinary strategic value)
+   507→```
+   508→
+   509→### Risk Mitigation Generator
+   510→
+   511→| Risk >60 | Mitigation |
+   512→|----------|-----------|
+   513→| Supplier | Third-party inspection, samples, references, escrow |
+   514→| Buyer | Letter of credit, advance payment, credit insurance |
+   515→| Country | Political risk insurance, local partner |
+   516→| Currency | USD/EUR denomination, forward contracts |
+   517→| Payment | Confirmed irrevocable LC only |
+   518→
+   519→### AI Agents Involved
+   520→- **Risk Scoring Agent** — computes all 11 dimensions, normalizes, applies weights
+   521→- **Mitigation Agent** — tailored mitigations per elevated dimension
+   522→- **Red Flag Agent** — show-stoppers: sanctions, >75 composite, known fraud
+   523→
+   524→### Output: RiskProfile
+   525→```
+   526→RiskProfile {
+   527→    opportunity_id: UUID
+   528→    components: {supplier_risk, buyer_risk, country_risk, political_risk,
+   529→                 currency_risk, logistics_risk, customs_risk, payment_risk,
+   530→                 fraud_risk, market_risk, execution_risk}  # all 0-100
+   531→    composite_risk_score: float, risk_level: enum
+   532→    risk_adjusted_return: float  # Expected Profit x (1 - Risk/100)
+   533→    key_risks: [str], mitigations: [str], red_flags: [str]
+   534→    is_investable: bool
+   535→}
+   536→```
+   537→
+   538→---
+   539→
+   540→## STAGE 10 — OPPORTUNITY SCORING
+   541→
+   542→### Purpose
+   543→Reduce every opportunity to a single 0-100 score. This is the ranking engine.
+   544→
+   545→### Scoring Formula
+   546→
+   547→```
+   548→OPPORTUNITY SCORE = sum(weight_i x component_score_i)
+   549→
+   550→Weights (learned over time from Stage 14):
+   551→
+   552→| Component              | Weight | Calculation |
+   553→|------------------------|--------|-------------|
+   554→| Expected Profit        | 25%    | Nonlinear: min(100, (profit/1000)^0.6 x 8) |
+   555→| Probability of Success | 20%    | Validation confidence x detector confidence x 100 |
+   556→| Capital Efficiency     | 15%    | ROI %. Brokerage (inf ROI) = 100. Zero-capital bonus: +20 |
+   557→| Execution Ease         | 10%    | (10 - complexity) / 10 x 100 |
+   558→| Speed to Revenue       | 10%    | <=7d=100, <=30d=85, <=60d=65, <=120d=40, >120d=15 |
+   559→| Repeatability          | 8%     | Recurring=90, One-shot=20 |
+   560→| Risk Inverse           | 7%     | 100 - composite_risk_score |
+   561→| Scalability            | 5%     | Commodity=high, bespoke=low |
+   562→```
+   563→
+   564→### Score Tiers
+   565→
+   566→| Tier | Score | Action |
+   567→|------|-------|--------|
+   568→| **S** | 85-100 | **EXECUTE** — allocate capital, contact today |
+   569→| **A** | 70-84 | **INVESTIGATE** — verify details, prepare negotiation |
+   570→| **B** | 50-69 | **PURSUE** — standard diligence, portfolio consideration |
+   571→| **C** | 30-49 | **MONITOR** — set alerts, revisit if conditions improve |
+   572→| **D** | 0-29 | **ARCHIVE** — do not pursue unless fundamental change |
+   573→
+   574→### Rankings
+   575→1. **Global rank:** by score descending
+   576→2. **Tier rank:** within capital tier ($0, <$10K, <$50K, <$100K, <$500K, <$1M)
+   577→3. **Type rank:** within opportunity type (best brokerage, best arbitrage, etc.)
+   578→
+   579→### Output: ScoredOpportunity
+   580→```
+   581→ScoredOpportunity {
+   582→    opportunity_id: UUID
+   583→    component_scores: {profit_score, probability_score, capital_efficiency_score,
+   584→                       execution_ease_score, speed_score, repeatability_score,
+   585→                       scalability_score, risk_inverse_score}
+   586→    final_score: float, tier: enum  # S, A, B, C, D
+   587→    global_rank: int, capital_tier: str, tier_rank: int, type_rank: int
+   588→    summary: str
+   589→}
+   590→```
+   591→
+   592→---
+   593→
+   594→## STAGE 11 — AI INVESTMENT COMMITTEE
+   595→
+   596→### Purpose
+   597→A single score can be gamed. The AI Investment Committee simulates a panel of 7 specialized experts who debate every top-tier opportunity. Adversarial collaboration > any single model.
+   598→
+   599→### The 7 Committee Members
+   600→
+   601→```
+   602→┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
+   603→│ TRADER   │ │ BROKER   │ │ RISK     │ │ LOGISTICS│ │ MARKET   │ │ FINANCIAL│ │CONTRARIAN│
+   604→│ AGENT    │ │ AGENT    │ │ AGENT    │ │ AGENT    │ │ ANALYST  │ │ ANALYST  │ │ AGENT    │
+   605→│ Focus:   │ │ Focus:   │ │ Focus:   │ │ Focus:   │ │ Focus:   │ │ Focus:   │ │ Focus:   │
+   606→│ Price    │ │ Conn-    │ │ Downside │ │ Feas-    │ │ Demand   │ │ Numbers  │ │ "What if │
+   607→│ timing   │ │ ection   │ │ protect- │ │ ibility  │ │ strength │ │ cashflow │ │  wrong?" │
+   608→│ margin   │ │ value    │ │ ion      │ │ timeline │ │ timing   │ │ returns  │ │          │
+   609→└────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘
+   610→     └─────────────┴────────────┴────────────┴────────────┴────────────┴────────────┘
+   611→                                         ↓
+   612→                               CONSENSUS / DISSENT
+   613→                                         ↓
+   614→                              DEBATE MINUTES & VOTE
+   615→```
+   616→
+   617→### Each Agent Must Answer
+   618→1. **Why pursue?** — Top 3 reasons with specific evidence
+   619→2. **Why reject?** — Top 3 concerns with specific evidence
+   620→3. **What assumptions might be wrong?** — Fragility assessment
+   621→4. **What evidence is missing?** — Data gaps that would change the decision
+   622→5. **Vote:** PURSUE / HOLD / REJECT with confidence (0-1)
+   623→
+   624→### The Contrarian Agent (most important)
+   625→- "What if the buyer doesn't actually have budget?"
+   626→- "What if the supplier's claimed capacity is inflated 10x?"
+   627→- "What if customs clearance takes 3x longer?"
+   628→- "What if the currency devalues 15% between contract and payment?"
+   629→- "Has anyone actually called this phone number?"
+   630→
+   631→### Consensus Mechanism
+   632→```
+   633→Weights: Trader 20%, Broker 15%, Risk 20%, Logistics 10%, Market Analyst 15%, Financial Analyst 10%, Contrarian 10%
+   634→
+   635→CONSENSUS: >=5 PURSUE, no REJECT votes
+   636→SPLIT:     3-4 PURSUE, remainder HOLD
+   637→DEADLOCK:  >=2 REJECT -> flagged
+   638→```
+   639→
+   640→### AI Implementation
+   641→Each agent is an LLM instance (Claude, GPT-4) with a specialized system prompt. They receive the full ScoredOpportunity + knowledge graph access + signal evidence. Structured JSON output.
+   642→
+   643→### Output: CommitteeDecision
+   644→```
+   645→CommitteeDecision {
+   646→    opportunity_id: UUID
+   647→    votes: {trader, broker, risk, logistics, market_analyst, financial_analyst, contrarian}
+   648→           each: {vote: enum, confidence: float, rationale: str}
+   649→    consensus: enum  # CONSENSUS, SPLIT, DEADLOCK
+   650→    final_vote: enum  # PURSUE, HOLD, REJECT
+   651→    key_agreements: [str], key_disagreements: [str]
+   652→    missing_evidence: [str], fragile_assumptions: [str]
+   653→    debate_minutes: str
+   654→}
+   655→```
+   656→
+   657→---
+   658→
+   659→## STAGE 12 — DECISION ENGINE
+   660→
+   661→### Purpose
+   662→Answer the core question with absolute clarity: "Here is exactly where to deploy your capital today, ranked by expected outcome."
+   663→
+   664→### Daily Briefing (07:00 Baghdad time)
+   665→
+   666→```
+   667→┌─────────────────────────────────────────────────────────────┐
+   668→│           OIP DAILY CAPITAL ALLOCATION REPORT                │
+   669→│           Date: 2026-06-16  |  07:00 Asia/Baghdad            │
+   670→├─────────────────────────────────────────────────────────────┤
+   671→│ EXECUTIVE SUMMARY                                           │
+   672→│ 247 opportunities monitored. 12 new in 24h. 3 Tier S/A.    │
+   673→│ Total addressable profit: $4.2M. Top corridor: TR->IQ.     │
+   674→├─────────────────────────────────────────────────────────────┤
+   675→│ IF YOU HAVE $0:  (Brokerage / Commission Only)              │
+   676→│ #1 NEOM Brokerage - $15M deal x 3% = $450K. Score: 82/A    │
+   677→│ #2 Iraq Hospital Tender - $2.5M x 3% = $75K. Score: 79/A   │
+   678→│                                                             │
+   679→│ IF YOU HAVE $10,000:                                        │
+   680→│ #1 Medical Scrubs TR->IQ - Capital $2.1K, Profit $840,      │
+   681→│     ROI 40%, Risk 42, Score 76/A, Repeatable monthly        │
+   682→│ #2 LED Fixtures CN->SA - Capital $5.2K, Profit $1.8K,       │
+   683→│     ROI 35%, Risk 38, Score 71/A                            │
+   684→│                                                             │
+   685→│ IF YOU HAVE $50,000: ... (same structure)                   │
+   686→│ IF YOU HAVE $100,000: ...                                   │
+   687→│ IF YOU HAVE $500,000: ...                                   │
+   688→│ IF YOU HAVE $1,000,000: ...                                 │
+   689→├─────────────────────────────────────────────────────────────┤
+   690→│ BEST BY CATEGORY                                            │
+   691→│ Low-Risk: Electronics CN->AE (Risk 22, ROI 18%)              │
+   692→│ High-Margin: Steel TR->IQ (ROI 62%)                          │
+   693→│ Repeatable: Medical Monthly Contract (12-month recurring)   │
+   694→│ Long-Term: Syria Reconstruction (2-5 year horizon)          │
+   695→├─────────────────────────────────────────────────────────────┤
+   696→│ FORWARD LOOKING                                             │
+   697→│ 3mo: Qatar Healthcare Procurement                           │
+   698→│ 6mo: Iraq Railway Materials                                 │
+   699→│ 12mo: Saudi Vision 2030 Industrial Supplies                 │
+   700→├─────────────────────────────────────────────────────────────┤
+   701→│ PORTFOLIO ($100K deployment):                               │
+   702→│ $35K -> Steel TR->IQ (74/A, 62% ROI)                        │
+   703→│ $25K -> Medical Scrubs (76/A, 40% ROI)                      │
+   704→│ $20K -> LED Lights CN->SA (71/A, 35% ROI)                   │
+   705→│ $12K -> PVC Pipes TR->SY (65/B, 27% ROI)                    │
+   706→│ $8K  -> Reserve for emergencies                             │
+   707→│ Total: $92K deployed | Profit: $42.8K | Blended ROI: 46.5% │
+   708→└─────────────────────────────────────────────────────────────┘
+   709→```
+   710→
+   711→### Capital Allocation Algorithm
+   712→```
+   713→function allocate(available, opportunities):
+   714→    sort by score descending
+   715→    for each opp in opportunities:
+   716→        if opp.capital <= remaining x 1.10:
+   717→            add to portfolio, subtract from remaining
+   718→    check diversification (corridor, type concentration)
+   719→    rebalance if over-concentrated
+   720→    return {portfolio, total_deployed, remaining, blended_roi, expected_profit}
+   721→```
+   722→
+   723→---
+   724→
+   725→## STAGE 13 — ACTION ENGINE
+   726→
+   727→### Purpose
+   728→Convert decisions into executable tasks with specific contacts, questions, documents, and deadlines.
+   729→
+   730→### Action Plan Structure (per opportunity)
+   731→
+   732→```
+   733→OPPORTUNITY: Turkish Steel Rebar -> Iraq ($8,500 capital)
+   734→
+   735→WEEK 1 - VERIFICATION
+   736→[] Call Ankara Steel: +90 312 555 0190
+   737→  Ask: "Can you supply 200 tons/month to Iraq? Certifications? Payment terms?"
+   738→[] Email for 3 photos of current inventory/production
+   739→[] Request proforma invoice for 50-ton trial order
+   740→[] Verify ISO 9001 certificate with issuing body
+   741→[] Contact Iraq buyer: Al-Rafidain Development Co
+   742→  Ask: "Exact specs? Delivery timeline? Payment method preference?"
+   743→
+   744→WEEK 2 - LOGISTICS
+   745→[] Get shipping quotes from 3 freight forwarders (Ankara->Ibrahim Khalil->Baghdad)
+   746→[] Confirm Iraq customs clearance for HS 7214
+   747→[] Calculate all-in landed cost with exact duties
+   748→
+   749→WEEK 3 - NEGOTIATION
+   750→[] Negotiate supplier: target $560/ton (from $580)
+   751→[] Negotiate buyer: $780/ton delivered Baghdad
+   752→[] Agree payment: LC from buyer, 30% advance to supplier
+   753→[] Draft contract with force majeure and arbitration clause
+   754→
+   755→WEEK 4 - EXECUTION
+   756→[] Receive LC from buyer's bank
+   757→[] Issue purchase order to supplier
+   758→[] Arrange transport and insurance
+   759→[] Track shipment (GPS tracker recommended for Iraq)
+   760→[] Prepare customs documentation
+   761→
+   762→DATA GAPS: buyer payment history, sanctions check, competitor pricing
+   763→DOCUMENTS: Commercial Invoice, Packing List, Certificate of Origin, B/L, Insurance, Mill Test Cert
+   764→DEADLINES: Supplier call Jun 17 | Shipping quotes Jun 19 | Proforma Jun 20 | LC Jun 25 | Ship Jul 10
+   765→PRIORITY: HIGH | CONFIDENCE: 75% | SCORE: 74/A
+   766→```
+   767→
+   768→### Output: ActionPlan
+   769→```
+   770→ActionPlan {
+   771→    opportunity_id: UUID, title: str
+   772→    phases: [{phase: str, week: int, tasks: [{
+   773→        task_id: UUID, description: str
+   774→        contact: {name, phone, email, role}
+   775→        questions_to_ask: [str]
+   776→        deadline: datetime, priority: enum
+   777→        depends_on: [UUID], status: enum  # PENDING, IN_PROGRESS, COMPLETED, BLOCKED
+   778→    }]}]
+   779→    data_gaps: [{gap: str, importance: enum, how_to_fill: str}]
+   780→    documents_needed: [{document: str, template_available: bool, issuing_party: str}]
+   781→    key_contacts: [{name, company, role, phone, email, whatsapp, best_time_to_contact, notes}]
+   782→    timeline: {start_date, target_completion, critical_path_tasks: [UUID]}
+   783→    priority: enum
+   784→}
+   785→```
+   786→
+   787→---
+   788→
+   789→## STAGE 14 — FEEDBACK & LEARNING
+   790→
+   791→### Purpose
+   792→The platform's intelligence compounds. Every executed opportunity — success, failure, or missed — becomes training data.
+   793→
+   794→### Five Learning Loops
+   795→
+   796→**Loop 1: Scoring Weight Optimization**
+   797→- Input: Executed opportunities with actual outcomes
+   798→- Method: Gradient descent on scoring weights to maximize score-outcome correlation
+   799→- Frequency: Monthly, after >=10 executed opportunities
+   800→
+   801→**Loop 2: Risk Model Calibration**
+   802→- Input: Predicted risk_score vs actual issues encountered
+   803→- Method: Compare each risk component with reality. Adjust baselines per country/corridor
+   804→- Output: Updated country risk baselines, shipping reliability scores
+   805→
+   806→**Loop 3: Detector Tuning**
+   807→- Input: Opportunities detected vs opportunities missed
+   808→- Method: Analyze missed opportunities — what signals were present? What threshold was too high?
+   809→- Output: Adjusted detection thresholds, new signal patterns
+   810→
+   811→**Loop 4: Validation Accuracy**
+   812→- Input: Validation scores vs actual legitimacy
+   813→- Method: Track false negatives (fraud that passed) and false positives (legit entities flagged)
+   814→- Output: Updated spam/fraud classifier thresholds
+   815→
+   816→**Loop 5: Committee Performance**
+   817→- Input: Committee votes vs actual outcomes
+   818→- Method: Track which agent was most predictive. Increase their weight. Decrease consistently wrong agents.
+   819→- Output: Adjusted committee voting weights
+   820→
+   821→### Outcome Tracking Table
+   822→```sql
+   823→CREATE TABLE opportunity_outcomes (
+   824→    id UUID PRIMARY KEY,
+   825→    opportunity_id UUID REFERENCES opportunities(id),
+   826→    status ENUM('executed','abandoned','expired','missed'),
+   827→    actual_purchase_cost_usd NUMERIC, actual_shipping_cost_usd NUMERIC,
+   828→    actual_customs_duty_usd NUMERIC, actual_revenue_usd NUMERIC,
+   829→    actual_net_profit_usd NUMERIC, actual_roi_pct NUMERIC,
+   830→    actual_cash_cycle_days INT,
+   831→    actual_supplier_issues TEXT[], actual_buyer_issues TEXT[],
+   832→    actual_logistics_issues TEXT[], actual_customs_issues TEXT[],
+   833→    actual_payment_issues TEXT[],
+   834→    prediction_accuracy_score FLOAT,
+   835→    lessons_learned TEXT, would_repeat BOOLEAN,
+   836→    completed_at TIMESTAMPTZ, outcome_recorded_at TIMESTAMPTZ DEFAULT now()
+   837→);
+   838→```
+   839→
+   840→### Continuous Improvement Metrics
+   841→
+   842→| Metric | Target |
+   843→|--------|--------|
+   844→| Score-outcome correlation | >0.70 |
+   845→| Risk prediction accuracy | +/-15% of actual issues |
+   846→| Detection recall (found/actual) | >80% |
+   847→| Validation precision (real/flagged) | >90% |
+   848→| Committee consensus accuracy | >75% correct |
+   849→
+   850→---
+   851→
+   852→## END-TO-END DATA FLOW
+   853→
+   854→```
+   855→RAW WORLD
+   856→    |
+   857→    v
+   858→STAGE 1:  COLLECTION     RawItem stream (~10K-100K items/day)
+   859→    |
+   860→    v
+   861→STAGE 2:  CLEANING       CleanedItem (~30-50% of raw - deduped, filtered)
+   862→    |
+   863→    v
+   864→STAGE 3:  RESOLUTION     MasterEntity (golden records, ~500-5K entities)
+   865→    |
+   866→    v
+   867→STAGE 4:  KNOWLEDGE GRAPH Connected nodes + edges in graph DB
+   868→    |
+   869→    v
+   870→STAGE 5:  SIGNAL DETECTION MarketSignal (~50-500 signals/day)
+   871→    |
+   872→    v
+   873→STAGE 6:  OPPORTUNITY DETECTION DetectedOpportunity (~20-200/day)
+   874→    |
+   875→    v
+   876→STAGE 7:  VALIDATION     ValidatedOpportunity (~50-80% pass)
+   877→    |
+   878→    v
+   879→STAGE 8:  PROFITABILITY  FinancialProfile
+   880→    |
+   881→    v
+   882→STAGE 9:  RISK           RiskProfile
+   883→    |
+   884→    v
+   885→STAGE 10: SCORING        ScoredOpportunity (ranked 0-100, S/A/B/C/D)
+   886→    |
+   887→    v
+   888→STAGE 11: COMMITTEE      CommitteeDecision (top ~20 debated)
+   889→    |
+   890→    v
+   891→STAGE 12: DECISION       Daily Capital Allocation Report
+   892→    |
+   893→    v
+   894→STAGE 13: ACTION         Daily Action Plan (contacts, tasks, deadlines)
+   895→    |
+   896→    v
+   897→OPERATOR EXECUTES --> OUTCOME DATA --> STAGE 14: LEARNING --> (back to Stage 10)
+   898→```
+   899→
+   900→---
+   901→
+   902→## OPERATIONAL CADENCE
+   903→
+   904→| Frequency | Activity | Stage |
+   905→|-----------|----------|-------|
+   906→| **Continuous** | Data collection (all sources) | 1 |
+   907→| **Every 15 min** | High-frequency source refresh (news, tenders) | 1 |
+   908→| **Every 1 hour** | Signal detection scan | 5 |
+   909→| **Every 6 hours** | Opportunity detection + validation | 6-7 |
+   910→| **Every 12 hours** | Full pipeline (profitability, risk, scoring) | 8-10 |
+   911→| **Daily 07:00** | Committee convenes, Decision Engine, Briefing + Action Plan | 11-13 |
+   912→| **Weekly** | Learning loop analysis, weight adjustments | 14 |
+   913→| **Monthly** | Scoring weight optimization, risk model recalibration | 14 |
+   914→
+   915→---
+   916→
+   917→## SYSTEM PROPERTIES
+   918→
+   919→| Property | Implementation |
+   920→|----------|---------------|
+   921→| **Idempotent** | Content hashing prevents double-processing at every stage |
+   922→| **Incremental** | Only new/changed data flows. Unchanged entities untouched |
+   923→| **Observable** | Every stage emits metrics: items processed, errors, latency |
+   924→| **Degradable** | Source failures don't stop pipeline. No single point of failure |
+   925→| **Auditable** | Every transformation logged. Output traceable to raw inputs |
+   926→| **Personal** | No users. No SaaS. No multi-tenant. Single operator, single truth |
+   927→
+   928→---
+   929→
+   930→*OIP Workflow Architecture v2.0.0 — Complete 14-Stage Design — June 2026*
+   931→

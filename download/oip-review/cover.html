@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+@page {
+  size: A4;
+  margin: 0;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 210mm;
+  height: 297mm;
+  background: #1a1a17;
+  font-family: 'Noto Serif SC', Georgia, serif;
+}
+.cover {
+  width: 210mm;
+  height: 297mm;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+  box-sizing: border-box;
+}
+/* Geometric accent line */
+.accent-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8mm;
+  height: 100%;
+  background: #8f7422;
+}
+.accent-line-thin {
+  position: absolute;
+  top: 0;
+  left: 10mm;
+  width: 1px;
+  height: 100%;
+  background: rgba(143, 116, 34, 0.3);
+}
+/* Top classification band */
+.classification {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 6mm;
+  background: #8f7422;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.classification span {
+  color: #1a1a17;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 4pt;
+  text-transform: uppercase;
+}
+/* Content area */
+.content {
+  margin-left: 18mm;
+  margin-right: 18mm;
+  margin-top: 30mm;
+}
+.tag {
+  display: inline-block;
+  color: #8f7422;
+  font-size: 9pt;
+  font-weight: 600;
+  letter-spacing: 3pt;
+  text-transform: uppercase;
+  margin-bottom: 8mm;
+  border-bottom: 1px solid rgba(143, 116, 34, 0.4);
+  padding-bottom: 3mm;
+}
+h1 {
+  color: #f0ece4;
+  font-size: 28pt;
+  font-weight: 900;
+  line-height: 1.2;
+  margin: 0 0 6mm 0;
+  max-width: 150mm;
+}
+.subtitle {
+  color: #a09a8c;
+  font-size: 13pt;
+  font-weight: 400;
+  line-height: 1.6;
+  margin: 0 0 15mm 0;
+  max-width: 140mm;
+}
+/* Summary block */
+.summary-block {
+  background: rgba(143, 116, 34, 0.08);
+  border-left: 3px solid #8f7422;
+  padding: 5mm 6mm;
+  margin-bottom: 15mm;
+  max-width: 140mm;
+}
+.summary-block p {
+  color: #c8c3b5;
+  font-size: 9pt;
+  line-height: 1.7;
+  margin: 0;
+}
+/* Metadata grid */
+.meta-grid {
+  display: flex;
+  gap: 10mm;
+  margin-bottom: 10mm;
+}
+.meta-item {
+  flex: 1;
+}
+.meta-label {
+  color: #6b665c;
+  font-size: 7pt;
+  text-transform: uppercase;
+  letter-spacing: 1.5pt;
+  margin-bottom: 1.5mm;
+}
+.meta-value {
+  color: #f0ece4;
+  font-size: 9pt;
+  font-weight: 600;
+}
+/* Bottom bar */
+.bottom-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 6mm;
+  background: rgba(143, 116, 34, 0.15);
+}
+.bottom-text {
+  position: absolute;
+  bottom: 8mm;
+  left: 18mm;
+  color: #6b665c;
+  font-size: 7pt;
+  letter-spacing: 1pt;
+}
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="accent-line"></div>
+  <div class="accent-line-thin"></div>
+  <div class="classification"><span>Technical Architecture Review</span></div>
+  <div class="content">
+    <div class="tag">Opportunity Intelligence Platform</div>
+    <h1>Advanced Scraper Enhancement &amp; Optimization Review</h1>
+    <p class="subtitle">Comprehensive assessment of the OIP data collection architecture with recommendations for reliability, performance, scalability, and operational excellence</p>
+    <div class="summary-block">
+      <p>This review identifies 5 critical system failures, 8 major architectural gaps, and 23 specific improvement recommendations across crawl strategy, performance, reliability, data quality, fault tolerance, rate limiting, dynamic content handling, storage optimization, monitoring, and scalability. The document provides a priority-ranked implementation roadmap from immediate quick wins to long-term architectural transformation.</p>
+    </div>
+    <div class="meta-grid">
+      <div class="meta-item">
+        <div class="meta-label">Document ID</div>
+        <div class="meta-value">OIP-REVIEW-2026-001</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Version</div>
+        <div class="meta-value">1.0</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Classification</div>
+        <div class="meta-value">Internal</div>
+      </div>
+    </div>
+    <div class="meta-grid">
+      <div class="meta-item">
+        <div class="meta-label">Date</div>
+        <div class="meta-value">June 16, 2026</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Author</div>
+        <div class="meta-value">Z.ai Architecture Team</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Status</div>
+        <div class="meta-value">Final</div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-text">OIP11 ARCHITECTURE REVIEW &mdash; CONFIDENTIAL</div>
+  <div class="bottom-bar"></div>
+</div>
+</body>
+</html>
